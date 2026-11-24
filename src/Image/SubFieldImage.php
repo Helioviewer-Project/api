@@ -143,9 +143,14 @@ class Image_SubFieldImage {
                 $jp2Width, $jp2Height, $a, $b, $c, $d, $tx, $ty
             );
 
-            $cropLeft = $this->imageSubRegion['left'];
-            $cropTop  = $this->imageSubRegion['top'];
             $scale    = pow(2, $this->reduce);
+            // extractRegion() ultimately asks kdu_expand for this crop via a
+            // normalized fraction of the native canvas, which resolves to an
+            // integer native pixel. Snap to that same integer here so the
+            // affine's translation origin matches the decoded raster's
+            // origin exactly, instead of assuming the unrounded float.
+            $cropLeft = floor($this->imageSubRegion['left']);
+            $cropTop  = floor($this->imageSubRegion['top']);
 
             $this->affine = array(
                 $a * $scale,
