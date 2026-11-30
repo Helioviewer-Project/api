@@ -149,8 +149,8 @@ class Image_SubFieldImage {
             // integer native pixel. Snap to that same integer here so the
             // affine's translation origin matches the decoded raster's
             // origin exactly, instead of assuming the unrounded float.
-            $cropLeft = floor($this->imageSubRegion['left']);
-            $cropTop  = floor($this->imageSubRegion['top']);
+            $cropLeft = round($this->imageSubRegion['left']);
+            $cropTop  = round($this->imageSubRegion['top']);
 
             $this->affine = array(
                 $a * $scale,
