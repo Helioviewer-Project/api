@@ -17,6 +17,8 @@
  */
 define("INVALID_REGION_OF_INTEREST", "Requested region has a width or height equal to zero");
 
+class RegionOutsideRasterException extends Exception {}
+
 class Helper_RegionOfInterest
 {
     private $_top;
@@ -294,7 +296,7 @@ class Helper_RegionOfInterest
         $bottom = max(0, min($jp2Height, $bottom));
 
         if (($right - $left == 0) || ($bottom - $top == 0)) {
-            throw new Exception(INVALID_REGION_OF_INTEREST, 21);
+            throw new RegionOutsideRasterException(INVALID_REGION_OF_INTEREST, 21);
         }
 
         return array(

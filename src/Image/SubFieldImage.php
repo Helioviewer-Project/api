@@ -51,6 +51,7 @@ class Image_SubFieldImage {
     protected $reduce;
     protected $padding;
     protected $affine;
+    protected $blank = false;
 
     /**
      * Creates an Image_SubFieldImage instance
@@ -136,30 +137,19 @@ class Image_SubFieldImage {
             $ty = -$b * $sun[0] - $d * ($jp2Height - $sun[1])
                 - $roi->top() / $roi->imageScale() - $shift[1];
 
-            // Bounding box is computed with the crop-origin-0 affine, then
-            // the affine is adjusted below for the chosen crop origin and
-            // reduce level.
-            $this->imageSubRegion = $roi->getImageSubRegionForAffine(
-                $jp2Width, $jp2Height, $a, $b, $c, $d, $tx, $ty
-            );
-
-            $scale    = pow(2, $this->reduce);
-            // extractRegion() ultimately asks kdu_expand for this crop via a
-            // normalized fraction of the native canvas, which resolves to an
-            // integer native pixel. Snap to that same integer here so the
-            // affine's translation origin matches the decoded raster's
-            // origin exactly, instead of assuming the unrounded float.
-            $cropLeft = round($this->imageSubRegion['left']);
-            $cropTop  = round($this->imageSubRegion['top']);
-
-            $this->affine = array(
-                $a * $scale,
-                $b * $scale,
-                $c * $scale,
-                $d * $scale,
-                $a * $cropLeft + $c * $cropTop + $tx,
-                $b * $cropLeft + $d * $cropTop + $ty
-            );
+            try {
+                $this->computeAffineSubRegion($jp2Width, $jp2Height, $a, $b, $c, $d, $tx, $ty);
+            } catch (RegionOutsideRasterException $e) {
+                // The requested viewport doesn't overlap this raster at all.
+                // Treat it like a blank/empty layer instead of aborting.
+                $this->blank = true;
+                $this->imageSubRegion = array(
+                    'top'    => 0,
+                    'left'   => 0,
+                    'bottom' => 0,
+                    'right'  => 0
+                );
+            }
         } else {
             // Convert region of interest from arc-seconds to pixels
             $this->imageSubRegion = $roi->getImageSubRegion($jp2Width, $jp2Height, $jp2Scale, $offsetX, $offsetY);
@@ -207,6 +197,51 @@ class Image_SubFieldImage {
         }
 
         return $header;
+    }
+
+    /**
+     * Computes the native-JP2 crop region and the affine matrix used to
+     * render it into the requested viewport.
+     *
+     * Bounding box is computed with the crop-origin-0 affine, then the
+     * affine is adjusted for the chosen crop origin and reduce level.
+     *
+     * @param int   $jp2Width  Native JP2 image width in pixels
+     * @param int   $jp2Height Native JP2 image height in pixels
+     * @param float $a         Affine matrix element
+     * @param float $b         Affine matrix element
+     * @param float $c         Affine matrix element
+     * @param float $d         Affine matrix element
+     * @param float $tx        Affine x translation
+     * @param float $ty        Affine y translation
+     *
+     * @throws RegionOutsideRasterException If the viewport doesn't overlap
+     *         this raster at all
+     *
+     * @return void
+     */
+    protected function computeAffineSubRegion($jp2Width, $jp2Height, $a, $b, $c, $d, $tx, $ty) {
+        $this->imageSubRegion = $this->roi->getImageSubRegionForAffine(
+            $jp2Width, $jp2Height, $a, $b, $c, $d, $tx, $ty
+        );
+
+        $scale    = pow(2, $this->reduce);
+        // extractRegion() ultimately asks kdu_expand for this crop via a
+        // normalized fraction of the native canvas, which resolves to an
+        // integer native pixel. Snap to that same integer here so the
+        // affine's translation origin matches the decoded raster's
+        // origin exactly, instead of assuming the unrounded float.
+        $cropLeft = round($this->imageSubRegion['left']);
+        $cropTop  = round($this->imageSubRegion['top']);
+
+        $this->affine = array(
+            $a * $scale,
+            $b * $scale,
+            $c * $scale,
+            $d * $scale,
+            $a * $cropLeft + $c * $cropTop + $tx,
+            $b * $cropLeft + $d * $cropTop + $ty
+        );
     }
 
     /**
@@ -296,6 +331,25 @@ class Image_SubFieldImage {
     }
 
     /**
+     * Builds a transparent placeholder image sized to the ROI, used when
+     * the requested viewport doesn't overlap this raster at all.
+     *
+     * @return void
+     */
+    protected function buildTransparentImage() {
+        $blankImage = new Imagick();
+        $blankImage->newImage(
+            round($this->roi->getPixelWidth()),
+            round($this->roi->getPixelHeight()),
+            new ImagickPixel('transparent')
+        );
+        $blankImage->setImageFormat('PNG');
+        $this->setAlphaChannel($blankImage);
+        $this->compressImage($blankImage);
+        $this->image = $blankImage;
+    }
+
+    /**
      * Builds the requested subfield image.
      *
      * Normalizing request & native image scales:
@@ -340,6 +394,11 @@ class Image_SubFieldImage {
         set_time_limit(600);
 
         try {
+            if ($this->blank) {
+                $this->buildTransparentImage();
+                return;
+            }
+
             // Choose extension to convert source image to
             if ($this->options['palettedJP2']) {
                 $extension = '.bmp';
@@ -431,6 +490,10 @@ class Image_SubFieldImage {
                 $coloredImage->setImagePage(0, 0, 0, 0);
                 $coloredImage->setImageArtifact('distort:viewport', sprintf('%dx%d+0+0',
                     round($this->roi->getPixelWidth()), round($this->roi->getPixelHeight())));
+                // Match the legacy screenshot path's resizeImage() filter
+                // and blur, so the affine distort resamples identically.
+                $coloredImage->setImageArtifact('filter:filter', 'Triangle');
+                $coloredImage->setImageArtifact('filter:blur', '0.6');
                 $coloredImage->distortImage(Imagick::DISTORTION_AFFINEPROJECTION, $this->affine, false);
                 $coloredImage->setImagePage(0, 0, 0, 0);
             } else {
