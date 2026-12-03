@@ -498,20 +498,20 @@ class Image_SubFieldImage {
                 $coloredImage->setImagePage(0, 0, 0, 0);
             } else {
                 // Resize extracted image to correct size before padding.
+                // This branch runs for tiles and for any composite whose
+                // image lacks usable WCS data; the WCS-affine path above
+                // already uses this same resize filter for both screenshots
+                // and movie frames, so there is no reason for this legacy
+                // path to treat them differently either.
                 $rescaleBlurFactor = 0.6;
 
-                if($this->imageOptions['movie']){
-                    $coloredImage->scaleImage(round($this->subfieldRelWidth), round($this->subfieldRelHeight));
-                    $coloredImage->setImageBackgroundColor('transparent');
-                }else{
-                    $coloredImage->resizeImage(
-                        round($this->subfieldRelWidth),
-                        round($this->subfieldRelHeight),
-                        $this->imageOptions['rescale'],
-                        $rescaleBlurFactor
-                    );
-                    $coloredImage->setImageBackgroundColor('transparent');
-                }
+                $coloredImage->resizeImage(
+                    round($this->subfieldRelWidth),
+                    round($this->subfieldRelHeight),
+                    $this->imageOptions['rescale'],
+                    $rescaleBlurFactor
+                );
+                $coloredImage->setImageBackgroundColor('transparent');
 
                 // Places the current image on a larger field of black if the final
                 // image is larger than this one
