@@ -11,10 +11,6 @@
     "repositories": [
         {
             "type": "vcs",
-            "url": "https://github.com/dgarciabriseno/helioviewer-event-interface.git"
-        },
-        {
-            "type": "vcs",
             "url": "https://github.com/dgarciabriseno/device-detector.git"
         }
     ],
@@ -24,7 +20,6 @@
         }
     },
     "require": {
-        "helioviewer/event-interface": "^0.3.2",
         "matomo/device-detector": "dev-master",
         "opis/json-schema": "^2.3",
         "google/apiclient": "^2.16",
