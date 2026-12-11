@@ -9,7 +9,7 @@ ENV FFMPEG_VER=8.1
 # Install composer for php dependencies
 ENV APACHE_DOCUMENT_ROOT /var/www/api.helioviewer.org/docroot
 WORKDIR /tmp/kakadu
-COPY api/install/kakadu/Kakadu_v6_4_1-00781N_Linux-64-bit-Compiled.tar.gz kdu.tar.gz
+COPY install/kakadu/Kakadu_v6_4_1-00781N_Linux-64-bit-Compiled.tar.gz kdu.tar.gz
 RUN <<EOF
 set -e
 tar xzf kdu.tar.gz
@@ -57,7 +57,7 @@ a2enmod rewrite
 EOF
 
 # Enable remote debugging with xdebug
-COPY ./compose/99-xdebug.ini /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+COPY docker/99-xdebug.ini /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
 COPY --from=composer/composer:latest-bin /composer /usr/bin/composer
 WORKDIR /var/www/api.helioviewer.org
 
