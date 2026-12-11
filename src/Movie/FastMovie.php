@@ -61,6 +61,7 @@ require_once HV_ROOT_DIR . '/../src/Helper/DateTimeConversions.php';
 require_once HV_ROOT_DIR . '/../src/Helper/HelioviewerLayers.php';
 require_once HV_ROOT_DIR . '/../src/Helper/RegionOfInterest.php';
 require_once HV_ROOT_DIR . '/../src/Helper/ImageBrightness.php';
+require_once HV_ROOT_DIR . '/../src/Image/JPEG2000/JP2Image.php';
 require_once HV_ROOT_DIR . '/../src/Image/JPEG2000/JP2ImageXMLBox.php';
 require_once HV_ROOT_DIR . '/../src/Module/SolarBodies.php';
 require_once HV_ROOT_DIR . '/../scripts/rot_hpc.php';
@@ -1345,27 +1346,29 @@ class FastMovie
      * Runs kdu_expand to decode $region of the JP2 into $outputFile (a PGM, or
      * a BMP for a paletted JP2), at 1/2^$reduce of its resolution. Retried
      * twice; kdu_expand prints at most 6 lines when it succeeds.
+     *
+     * The region is snapped to the nearest whole JP2 pixels aligned to
+     * 2^$reduce (the whole raster of a WCS layer is unchanged) and sent as
+     * an exact -region (see Image_JPEG2000_JP2Image::regionString()); the
+     * decoded size is then checked and a mismatch reported to Sentry.
      */
     private function extractRegion(array $jp2, string $outputFile, array $region, $reduce): void
     {
+        $reduce = (int) $reduce;
         $cmd = HV_KDU_EXPAND . ' -i ' . $jp2['path'] . ' -o ' . $outputFile . ' ';
         if ($reduce > 0) {
             $cmd .= '-reduce ' . $reduce . ' ';
         }
 
-        // The region as fractions of the image: {top,left},{height,width},
-        // 6 characters each, never negative.
-        $fraction = function ($value) {
-            return substr($value > 0.0001 ? $value : 0, 0, 6);
-        };
-        $cmd .= sprintf('-region {%s,%s},{%s,%s}',
-            $fraction($region['top'] / $jp2['height']), $fraction($region['left'] / $jp2['width']),
-            $fraction(($region['bottom'] - $region['top']) / $jp2['height']),
-            $fraction(($region['right'] - $region['left']) / $jp2['width']));
+        $px = \Image_JPEG2000_JP2Image::snapRegion($region, (int) $jp2['width'], (int) $jp2['height'], $reduce, false);
+        $regionString = \Image_JPEG2000_JP2Image::regionString($px, (int) $jp2['width'], (int) $jp2['height']);
+        $cmd .= $regionString;
 
+        \Image_JPEG2000_JP2Image::setClientRoiContext($this->roi);
         for ($attempt = 0; $attempt < 3; $attempt++) {
             exec(escapeshellcmd($cmd) . ' 2>&1', $out, $ret);
             if ($ret == 0 && sizeof($out) <= 6) {
+                \Image_JPEG2000_JP2Image::verifyExtraction($jp2['path'], $outputFile, $px, $reduce, $regionString);
                 return;
             }
             usleep(200000);

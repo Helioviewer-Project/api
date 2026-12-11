@@ -109,32 +109,57 @@ final class SPICECompositeTest extends TestCase
     // Independent forward WCS oracle: evaluate CRVAL + diag(CDELT)*PC*
     // (pixel-CRPIX) directly from the fixture XML, not getRefPixelCoords or
     // database refPixel/scale fields. Control points also check the Y flip.
-    private function reference(Helper_RegionOfInterest $roi, int $opacity = 100): Imagick
+    // The whole raster is decoded at full resolution, so the oracle never
+    // depends on how a sub-region maps to kdu_expand's pixels.
+    //
+    // $colorTable/$brightness colour the decoded raster before the distort,
+    // in the same order as SubFieldImage::build() (gamma and brightness,
+    // then the colour table). Colour is not under test here, only geometry.
+    private function reference(string $file, Helper_RegionOfInterest $roi, int $opacity = 100,
+        ?string $colorTable = null, ?float $brightness = null): Imagick
     {
-        $header = new Image_JPEG2000_JP2ImageXMLBox(self::SPICE);
+        $header = new Image_JPEG2000_JP2ImageXMLBox($file);
         $x = simplexml_load_string($header->getXMLString());
-        $this->assertNotEquals((float) $x->CDELT1, (float) $x->CDELT2);
-        $this->assertNotEquals(0.0, (float) $x->PC1_2);
-        $this->assertNotEquals(0.0, (float) $x->PC2_1);
+        // A missing PC matrix is the identity (FITS default).
+        $pc = function (string $key, float $default) use ($x): float {
+            return trim((string) $x->$key) === '' ? $default : (float) $x->$key;
+        };
+        // CRVAL and CDELT are in CUNIT: degrees for SPICE, arcsec for AIA.
+        $toArcsec = function (string $axis) use ($x): float {
+            $unit = strtolower(trim((string) $x->{'CUNIT'.$axis}));
+            return ['deg' => 3600.0, 'arcmin' => 60.0, 'arcsec' => 1.0][$unit] ?? 3600.0;
+        };
+        $width  = (int) $x->NAXIS1;
+        $height = (int) $x->NAXIS2;
         $q = (float) $x->DSUN_OBS / HV_CONSTANT_AU;
         $controls = [];
-        foreach ([[0, 0], [192, 0], [0, 611]] as [$u, $v]) {
+        foreach ([[0, 0], [$width, 0], [0, $height]] as [$u, $v]) {
             $dx = $u - (float) $x->CRPIX1;
-            $dy = 611 - $v - (float) $x->CRPIX2;
+            $dy = $height - $v - (float) $x->CRPIX2;
             $wx = ((float) $x->CRVAL1 + (float) $x->CDELT1 *
-                ((float) $x->PC1_1 * $dx + (float) $x->PC1_2 * $dy)) * 3600 * $q;
+                ($pc('PC1_1', 1.0) * $dx + $pc('PC1_2', 0.0) * $dy)) * $toArcsec('1') * $q;
             $wy = ((float) $x->CRVAL2 + (float) $x->CDELT2 *
-                ((float) $x->PC2_1 * $dx + (float) $x->PC2_2 * $dy)) * 3600 * $q;
+                ($pc('PC2_1', 0.0) * $dx + $pc('PC2_2', 1.0) * $dy)) * $toArcsec('2') * $q;
             array_push($controls, $u, $v, ($wx - $roi->left()) / $roi->imageScale(),
                 (-$wy - $roi->top()) / $roi->imageScale());
         }
-        $jp2 = new Image_JPEG2000_JP2Image(self::SPICE, 192, 611, 1);
-        $jp2->extractRegion($this->dir.'/reference.pgm', ['left' => 0, 'top' => 0, 'right' => 192, 'bottom' => 611]);
+        $jp2 = new Image_JPEG2000_JP2Image($file, $width, $height, 1);
+        $jp2->extractRegion($this->dir.'/reference.pgm', ['left' => 0, 'top' => 0, 'right' => $width, 'bottom' => $height]);
         $reference = new Imagick($this->dir.'/reference.pgm');
+        if ($colorTable !== null) {
+            $reference->setImageFormat('PNG');
+            $reference->setImageDepth(8);
+            if ($brightness !== null) {
+                $reference->levelImage(0, (($brightness - 1) / 2) + 1, 65535);
+                $reference->modulateImage($brightness * 100, 100, 100);
+            }
+            $reference->clutImage(new Imagick($colorTable));
+        }
         @$reference->setImageOpacity($opacity / 100);
         $reference->setImageVirtualPixelMethod(Imagick::VIRTUALPIXELMETHOD_TRANSPARENT);
         $reference->setImageBackgroundColor('transparent');
-        $reference->setImageArtifact('distort:viewport', sprintf('%dx%d+0+0', $roi->getPixelWidth(), $roi->getPixelHeight()));
+        $reference->setImageArtifact('distort:viewport', sprintf('%dx%d+0+0',
+            round($roi->getPixelWidth()), round($roi->getPixelHeight())));
         // Match the production affine distort's resampling filter (see
         // SubFieldImage::build()) so this independent oracle resamples
         // identically instead of merely computing the same geometry.
@@ -145,6 +170,16 @@ final class SPICECompositeTest extends TestCase
         $reference->setImageBackgroundColor('black');
         $reference->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
         return $reference;
+    }
+
+    // The SPICE fixture must exercise rectangular, sheared pixels.
+    private function spiceReference(Helper_RegionOfInterest $roi, int $opacity = 100): Imagick
+    {
+        $x = simplexml_load_string((new Image_JPEG2000_JP2ImageXMLBox(self::SPICE))->getXMLString());
+        $this->assertNotEquals((float) $x->CDELT1, (float) $x->CDELT2);
+        $this->assertNotEquals(0.0, (float) $x->PC1_2);
+        $this->assertNotEquals(0.0, (float) $x->PC2_1);
+        return $this->reference(self::SPICE, $roi, $opacity);
     }
 
     private function assertSamePixels(Imagick $expected, Imagick $actual, float $tolerance = 0.00002): void
@@ -161,7 +196,7 @@ final class SPICECompositeTest extends TestCase
     public function testScreenshotAndMovieFrameMatchForwardWCS(): void
     {
         $roi = new Helper_RegionOfInterest(-500, -400, 400, 400, 1.25);
-        $expected = $this->reference($roi);
+        $expected = $this->spiceReference($roi);
         $this->artifact($expected, 'spice-reference');
         $screenshot = $this->render(self::SPICE, $roi, false, 'spice-screenshot');
         $movie = $this->render(self::SPICE, $roi, true, 'spice-frame');
@@ -181,7 +216,7 @@ final class SPICECompositeTest extends TestCase
     public function testCroppedOffsetViewportAndOpacity(): void
     {
         $roi = new Helper_RegionOfInterest(-250, -30, 150, 270, 0.8);
-        $expected = $this->reference($roi, 45);
+        $expected = $this->spiceReference($roi, 45);
         $this->artifact($expected, 'spice-crop-reference');
         $this->assertSamePixels($expected, $this->render(self::SPICE, $roi, false, 'spice-crop-screenshot', 45));
         $this->assertSamePixels($expected, $this->render(self::SPICE, $roi, true, 'spice-crop-frame', 45));
@@ -190,7 +225,7 @@ final class SPICECompositeTest extends TestCase
     public function testSPICERotation(): void
     {
         $roi = new Helper_RegionOfInterest(-500, -400, 400, 400, 1.25);
-        $expected = $this->reference($roi, 45);
+        $expected = $this->spiceReference($roi, 45);
         $this->artifact($expected, 'spice-rotation-reference');
         $this->assertSamePixels($expected, $this->render(self::SPICE, $roi, false, 'spice-rotation-screenshot', 45));
         $this->assertSamePixels($expected, $this->render(self::SPICE, $roi, true, 'spice-rotation-frame', 45));
@@ -234,6 +269,30 @@ final class SPICECompositeTest extends TestCase
         $expected->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
         $this->artifact($expected, 'aia-frame-reference');
         $this->assertSamePixels($expected, $this->render(self::AIA, $roi, true, 'aia-frame'), 0.001);
+    }
+
+    // A cropped WCS layer must land exactly where the full-raster oracle
+    // puts it. At native AIA scale (reduce 0) this viewport's affine crop
+    // starts at native (857.95, 941.70): round() placed the crop at
+    // (858, 942) while the old 6-character -region fraction made
+    // kdu_expand decode from (857, 941), a one-pixel shift on both axes.
+    public function testCroppedAIAScreenshotAndFrameMatchForwardWCS(): void
+    {
+        $header = new Image_JPEG2000_JP2ImageXMLBox(self::AIA);
+        $this->assertTrue($header->hasUsableWCS());
+        $m = (new Database_ImgIndex())->extractJP2MetaInfo(self::AIA);
+        $roi = new Helper_RegionOfInterest(-700, -650, -100, -150, $m['scale']);
+        require_once HV_ROOT_DIR.'/../src/Helper/ImageBrightness.php';
+        $brightness = (new Helper_ImageBrightness('2022-01-01 00:03:52', '193'))->getBrightness();
+        $expected = $this->reference(self::AIA, $roi, 100,
+            HV_ROOT_DIR.'/resources/images/color-tables/SDO_AIA_193.png', $brightness);
+        $this->artifact($expected, 'aia-crop-reference');
+        // kdu_expand's sub-region decode is not bit-exact against its full
+        // decode: about 0.8% of pixels differ by one level. That noise alone
+        // is ~2.6e-5 here, so the tolerance is 5e-5 rather than the 2e-5 the
+        // full-raster SPICE cases use. The one-pixel shift gave ~7.5e-3.
+        $this->assertSamePixels($expected, $this->render(self::AIA, $roi, false, 'aia-crop-screenshot'), 0.00005);
+        $this->assertSamePixels($expected, $this->render(self::AIA, $roi, true, 'aia-crop-frame'), 0.00005);
     }
 
     // TEMP DIAGNOSTIC - delete after use.

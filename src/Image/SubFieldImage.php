@@ -221,18 +221,23 @@ class Image_SubFieldImage {
      * @return void
      */
     protected function computeAffineSubRegion($jp2Width, $jp2Height, $a, $b, $c, $d, $tx, $ty) {
-        $this->imageSubRegion = $this->roi->getImageSubRegionForAffine(
+        $region = $this->roi->getImageSubRegionForAffine(
             $jp2Width, $jp2Height, $a, $b, $c, $d, $tx, $ty
         );
 
+        // Snap the crop outward to whole native pixels aligned to 2^reduce.
+        // extractRegion() sends kdu_expand exactly this integer region, so
+        // the decoded raster's first pixel is native (left, top), which at
+        // this reduction is reduced pixel (left, top) / 2^reduce with no
+        // remainder. The affine's translation uses the same integers, so it
+        // matches the decoded raster's origin exactly.
+        $this->imageSubRegion = Image_JPEG2000_JP2Image::snapRegion(
+            $region, (int) $jp2Width, (int) $jp2Height, (int) $this->reduce
+        );
+
         $scale    = pow(2, $this->reduce);
-        // extractRegion() ultimately asks kdu_expand for this crop via a
-        // normalized fraction of the native canvas, which resolves to an
-        // integer native pixel. Snap to that same integer here so the
-        // affine's translation origin matches the decoded raster's
-        // origin exactly, instead of assuming the unrounded float.
-        $cropLeft = round($this->imageSubRegion['left']);
-        $cropTop  = round($this->imageSubRegion['top']);
+        $cropLeft = $this->imageSubRegion['left'];
+        $cropTop  = $this->imageSubRegion['top'];
 
         $this->affine = array(
             $a * $scale,
@@ -411,6 +416,7 @@ class Image_SubFieldImage {
             $input = substr($this->outputFile, 0, -4).rand().$extension;
 
             // Extract region (PGM)
+            Image_JPEG2000_JP2Image::setClientRoiContext($this->roi);
             $this->jp2->extractRegion($input, $this->imageSubRegion, $this->reduce);
 
             // Apply colormap if needed
@@ -424,6 +430,7 @@ class Image_SubFieldImage {
 				if(isset($this->imageOptions['jp2Difference']) && $this->imageOptions['jp2Difference'] instanceof Image_JPEG2000_JP2Image){
 					$applyColorTable = false;
 					$inputDiff = substr($this->imageOptions['jp2DiffPath'], 0, -4).rand().$extension;
+					Image_JPEG2000_JP2Image::setClientRoiContext($this->roi);
 					$this->imageOptions['jp2Difference']->extractRegion($inputDiff, $this->imageSubRegion, $this->reduce);
 					$grayscaleDiff = new IMagick($inputDiff);
 
@@ -466,6 +473,7 @@ class Image_SubFieldImage {
                 $this->prepareColorspace($coloredImage);
                 if(isset($this->imageOptions['jp2Difference']) && $this->imageOptions['jp2Difference'] instanceof Image_JPEG2000_JP2Image){
 					$inputDiff = substr($this->imageOptions['jp2DiffPath'], 0, -4).rand().$extension;
+					Image_JPEG2000_JP2Image::setClientRoiContext($this->roi);
 					$this->imageOptions['jp2Difference']->extractRegion($inputDiff, $this->imageSubRegion, $this->reduce);
 					$grayscaleDiff = new IMagick($inputDiff);
 
