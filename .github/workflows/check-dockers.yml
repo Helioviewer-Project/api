@@ -1,0 +1,30 @@
+name: Check dockers
+
+# On pull requests and merges that change what the images are made of: the CMD written in
+# php.Dockerfile must match the default CMD of its base image (docker/tests/). The Dockerfile
+# sets an ENTRYPOINT, which drops the inherited CMD, so it repeats it by hand.
+on:
+  pull_request:
+    paths:
+      - "docker/**"
+      - "install/test_requirements.txt"
+      - "install/kakadu/**"
+      - ".github/workflows/check-dockers.yml"
+  push:
+    branches: [ "main" ]
+    paths:
+      - "docker/**"
+      - "install/test_requirements.txt"
+      - "install/kakadu/**"
+      - ".github/workflows/check-dockers.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The CMD of php.Dockerfile matches its base image
+        run: bash docker/tests/test_php_cmd_matches_upstream.sh
