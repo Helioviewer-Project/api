@@ -1,5 +1,8 @@
 <?php
 /* vim: set expandtab tabstop=4 shiftwidth=4 softtabstop=4: */
+
+use Helioviewer\Api\Sentry\Sentry;
+
 /**
  * Image_JPEG2000_JP2Image class definition
  * JPEG 2000 Image class
@@ -158,9 +161,18 @@ class Image_JPEG2000_JP2Image {
 
         // Case 3: JP2 image resolution < desired resolution
         // Don't do anything...
-        // Add desired region
-        $cmd .= $this->_getRegionString($roi);
 
+        // Add desired region, snapped to the nearest whole native pixels
+        // aligned to the final reduction so kdu_expand decodes exactly that
+        // region. Callers that pre-snap (the WCS path) are unaffected: a
+        // region aligned to 2^r stays aligned at any lower reduction, and
+        // rounding an aligned value leaves it unchanged. Callers that pass
+        // floats and place the result at those floats (tiles, legacy
+        // screenshots) get the decode closest to what they place.
+        $reduce = (int) $scaleFactor;
+        $region = self::snapRegion($roi, $this->_width, $this->_height, $reduce, false);
+        $regionString = self::regionString($region, $this->_width, $this->_height);
+        $cmd .= $regionString;
 
         $attempts = 0;
 
@@ -173,6 +185,7 @@ class Image_JPEG2000_JP2Image {
             // of output. If either of these conditions are not true the
             // process has likely failed
             if ( $ret == 0 && sizeof($out) <= 6 ) {
+                self::verifyExtraction($this->_file, $outputFile, $region, $reduce, $regionString);
                 return;
             }
             $attempts += 1;
@@ -191,45 +204,140 @@ class Image_JPEG2000_JP2Image {
     }
 
     /**
-     * Builds a region string to be used by kdu_expand.
-     * e.g. "-region {0.0,0.0},{0.5,0.5}"
+     * Snaps a float native-pixel region to whole pixels aligned to 2^reduce,
+     * clamped to the image.
      *
-     * NOTE: Because kakadu's internal precision for region strings is less
-     * than PHP, the numbers used are cut off to prevent erronious rounding.
+     * Aligning to 2^reduce makes the decoded raster's origin, at the reduced
+     * resolution, exactly left/2^reduce and top/2^reduce, so callers can
+     * place the decoded raster at these integers with no sub-pixel error.
      *
-     * @param array $roi The requestd region of interest.
+     * Outward (floor the start, ceil the end) always covers the requested
+     * region; use it when the caller places the decoded raster at the
+     * snapped integers. Nearest rounds each edge, keeping the decode
+     * centred on a float region for callers that place it at the floats.
+     *
+     * @param array $roi     top/left/bottom/right in native pixels
+     * @param int   $width   Native JP2 width
+     * @param int   $height  Native JP2 height
+     * @param int   $reduce  kdu_expand -reduce level the region is decoded at
+     * @param bool  $outward True to snap outward, false for nearest
+     *
+     * @return array top/left/bottom/right as integers
+     */
+    public static function snapRegion(array $roi, int $width, int $height, int $reduce = 0, bool $outward = true): array {
+        $step = 1 << max(0, $reduce);
+        $start = $outward ? 'floor' : 'round';
+        $end   = $outward ? 'ceil'  : 'round';
+        $left   = (int) ($start($roi['left']  / $step) * $step);
+        $top    = (int) ($start($roi['top']   / $step) * $step);
+        // An edge at the image's far side stays there even when the image
+        // size is not a multiple of 2^reduce.
+        $right  = $roi['right']  >= $width  ? $width  : (int) ($end($roi['right']  / $step) * $step);
+        $bottom = $roi['bottom'] >= $height ? $height : (int) ($end($roi['bottom'] / $step) * $step);
+        $left   = max(0, min($left, $width - 1));
+        $top    = max(0, min($top, $height - 1));
+        return [
+            'top'    => $top,
+            'left'   => $left,
+            'bottom' => max($top + 1, min($bottom, $height)),
+            'right'  => max($left + 1, min($right, $width)),
+        ];
+    }
+
+    /**
+     * Builds the kdu_expand -region argument that decodes exactly the given
+     * whole-pixel region, e.g. "-region {0.34448242,0.24251645},{...}".
+     *
+     * kdu_expand floors the start and decodes ceil(size) pixels from it
+     * (measured on v6.4.1), so the start aims 1/4 pixel inside the first
+     * pixel and the size is 1/4 pixel short: both stay well clear of the
+     * pixel edges whatever the rounding of the fractions.
+     *
+     * @param array $px     Integer top/left/bottom/right (see snapRegion())
+     * @param int   $width  Native JP2 width
+     * @param int   $height Native JP2 height
      *
      * @return string A kdu_expand -region formatted sub-command.
      */
-    private function _getRegionString($roi) {
-        $precision = 6;
+    public static function regionString(array $px, int $width, int $height): string {
+        $w = $px['right'] - $px['left'];
+        $h = $px['bottom'] - $px['top'];
+        $top  = round(($px['top']  + 0.25) / $height, 8);
+        $left = round(($px['left'] + 0.25) / $width, 8);
+        $hgt  = min(round(($h - 0.25) / $height, 8), round(1 - $top, 8));
+        $wid  = min(round(($w - 0.25) / $width, 8),  round(1 - $left, 8));
+        return sprintf('-region {%.8f,%.8f},{%.8f,%.8f}', $top, $left, $hgt, $wid);
+    }
 
-        $top    = $roi['top'];
-        $left   = $roi['left'];
-        $bottom = $roi['bottom'];
-        $right  = $roi['right'];
+    /**
+     * Checks that kdu_expand decoded the size the region asks for at the
+     * given reduction. A mismatch means the decoded raster is not where the
+     * caller will place it, so it is reported to Sentry; the request still
+     * carries on. Never throws.
+     *
+     * @param string $jp2File      JP2 that was decoded
+     * @param string $outputFile   Decoded image
+     * @param array  $region       Integer region that was requested
+     * @param int    $reduce       -reduce level used
+     * @param string $regionString -region argument that was sent
+     *
+     * @return bool True when the decoded size is the expected one
+     */
+    public static function verifyExtraction($jp2File, $outputFile, array $region, int $reduce, string $regionString): bool {
+        try {
+            $step = 1 << max(0, $reduce);
+            $expectedWidth  = (int) ceil($region['right']  / $step) - (int) ceil($region['left'] / $step);
+            $expectedHeight = (int) ceil($region['bottom'] / $step) - (int) ceil($region['top']  / $step);
+            $image = new \Imagick();
+            $image->pingImage($outputFile);
+            $actualWidth  = $image->getImageWidth();
+            $actualHeight = $image->getImageHeight();
+            $image->clear();
+            if ($actualWidth === $expectedWidth && $actualHeight === $expectedHeight) {
+                return true;
+            }
+            Sentry::setContext('JP2 region extraction', [
+                'jp2File'        => $jp2File,
+                'left'           => $region['left'],
+                'top'            => $region['top'],
+                'right'          => $region['right'],
+                'bottom'         => $region['bottom'],
+                'reduce'         => $reduce,
+                'regionString'   => $regionString,
+                'expectedWidth'  => $expectedWidth,
+                'expectedHeight' => $expectedHeight,
+                'actualWidth'    => $actualWidth,
+                'actualHeight'   => $actualHeight,
+            ]);
+            Sentry::message('kdu_expand decoded a different region than requested');
+        } catch (\Throwable $e) {
+            error_log('verifyExtraction failed: ' . $e->getMessage());
+        }
+        return false;
+    }
 
-        // Calculate the top, left, width, and height in terms of kdu_expand
-        // parameters (between 0 and 1)
-        $scaledTop    = $top  / $this->_height;
-        $scaledLeft   = $left / $this->_width;
-        $scaledHeight = ($bottom - $top) / $this->_height;
-        $scaledWidth  = ($right - $left) / $this->_width;
-
-        // Ensure no negative exponents.
-        $scaledTop    = substr(
-            $scaledTop    > 0.0001 ? $scaledTop    : 0, 0, $precision );
-        $scaledLeft   = substr(
-            $scaledLeft   > 0.0001 ? $scaledLeft   : 0, 0, $precision );
-        $scaledHeight = substr(
-            $scaledHeight > 0.0001 ? $scaledHeight : 0, 0, $precision );
-        $scaledWidth  = substr(
-            $scaledWidth  > 0.0001 ? $scaledWidth  : 0, 0, $precision );
-
-        $region = '-region {'.$scaledTop   .','.$scaledLeft .'},'
-                         .'{'.$scaledHeight.','.$scaledWidth.'}';
-
-        return $region;
+    /**
+     * Records the client's viewport so a later extraction mismatch report
+     * (see verifyExtraction()) says which request produced it. Never throws.
+     *
+     * @param Helper_RegionOfInterest $roi Requested viewport
+     *
+     * @return void
+     */
+    public static function setClientRoiContext($roi): void {
+        try {
+            Sentry::setContext('Client region of interest', [
+                'x1'          => $roi->left(),
+                'y1'          => $roi->top(),
+                'x2'          => $roi->right(),
+                'y2'          => $roi->bottom(),
+                'imageScale'  => $roi->imageScale(),
+                'pixelWidth'  => $roi->getPixelWidth(),
+                'pixelHeight' => $roi->getPixelHeight(),
+            ]);
+        } catch (\Throwable $e) {
+            error_log('setClientRoiContext failed: ' . $e->getMessage());
+        }
     }
 }
 ?>

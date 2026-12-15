@@ -61,6 +61,8 @@ require_once HV_ROOT_DIR . '/../src/Helper/DateTimeConversions.php';
 require_once HV_ROOT_DIR . '/../src/Helper/HelioviewerLayers.php';
 require_once HV_ROOT_DIR . '/../src/Helper/RegionOfInterest.php';
 require_once HV_ROOT_DIR . '/../src/Helper/ImageBrightness.php';
+require_once HV_ROOT_DIR . '/../src/Image/JPEG2000/JP2Image.php';
+require_once HV_ROOT_DIR . '/../src/Image/JPEG2000/JP2ImageXMLBox.php';
 require_once HV_ROOT_DIR . '/../src/Module/SolarBodies.php';
 require_once HV_ROOT_DIR . '/../scripts/rot_hpc.php';
 require_once HV_ROOT_DIR . '/../lib/Resque.php';
@@ -814,13 +816,14 @@ class FastMovie
             throw new Exception('Unable to create layers needed for composite image', 30);
         }
 
-        // The layers come in drawing order, so each one goes under the next.
+        // The layers come in drawing order, so each one goes under the next
+        // (DSTOVER), unless the layer's recipe composites it another way.
         $image = null;
         foreach ($layers as $layer) {
             $previous = $image;
             $image    = $layer['image'];
             if ($previous) {
-                $image->compositeImage($previous, Imagick::COMPOSITE_DSTOVER, 0, 0);
+                $image->compositeImage($previous, $layer['composite'], 0, 0);
                 $previous->destroy();
             }
         }
@@ -966,31 +969,44 @@ class FastMovie
             $difference = HV_JP2_DIR . $before['filepath'] . '/' . $before['filename'];
         }
 
-        $recipe = $this->layerRecipe($layer['uiLabels'], $image['date']);
+        $wcsHeader = new \Image_JPEG2000_JP2ImageXMLBox($jp2['path']);
 
-        $decoded = $this->decodeLayer($jp2, $recipe, $offsetX, $offsetY,
-            $this->followViewport ? $originalOffsetX : $offsetX,
-            $this->followViewport ? $originalOffsetY : $offsetY,
-            (int) $layer['opacity'], $difference);
+        $recipe = $this->layerRecipe($layer['uiLabels'], $image['date']);
+        $recipe['wcs'] = $wcsHeader->hasUsableWCS();
+
+        if ($recipe['wcs']) {
+            $decoded = $this->decodeWcsLayer($jp2, $wcsHeader, $recipe, (int) $layer['opacity'], $difference,
+                $this->followViewport ? $originalOffsetX : $offsetX,
+                $this->followViewport ? $originalOffsetY : $offsetY);
+        } else {
+            $decoded = $this->decodeLayer($jp2, $recipe, $offsetX, $offsetY,
+                $this->followViewport ? $originalOffsetX : $offsetX,
+                $this->followViewport ? $originalOffsetY : $offsetY,
+                (int) $layer['opacity'], $difference);
+        }
 
         return [
-            'image' => $decoded,
-            'name'  => trim(join(' ', array_column($layer['uiLabels'], 'name'))) . "\n",
-            'date'  => str_replace('T', '   ', $image['date']) . $differenceLabel . "\n",
+            'image'     => $decoded,
+            'composite' => $recipe['composite'],
+            'name'      => trim(join(' ', array_column($layer['uiLabels'], 'name'))) . "\n",
+            'date'      => str_replace('T', '   ', $image['date']) . $differenceLabel . "\n",
         ];
     }
 
     /**
      * What makes each instrument's image look right: the colour table, the
-     * brightness correction, the occulter mask and whether the JP2 already
-     * carries its own palette. Decided from the layer's label hierarchy, e.g.
-     * [SDO, AIA, 304] or [STEREO_A, SECCHI, COR2, white-light].
+     * brightness correction, the occulter mask, whether the JP2 already
+     * carries its own palette, whether the layer is placed through its full
+     * WCS (decodeWcsLayer) and how it is composited onto the layers below.
+     * Decided from the layer's label hierarchy, e.g. [SDO, AIA, 304] or
+     * [STEREO_A, SECCHI, COR2, white-light].
      */
     private function layerRecipe(array $uiLabels, string $date): array
     {
         $names  = array_column($uiLabels, 'name');
         $tables = HV_ROOT_DIR . '/resources/images/color-tables/';
-        $recipe = ['colorTable' => false, 'brightness' => null, 'mask' => null, 'palettedJP2' => false, 'verifyGrayscale' => false];
+        $recipe = ['colorTable' => false, 'brightness' => null, 'mask' => null, 'palettedJP2' => false, 'verifyGrayscale' => false,
+                   'wcs' => false, 'composite' => Imagick::COMPOSITE_DSTOVER];
 
         if (count($names) >= 3 && $names[1] == 'SECCHI') {
             $instrument = substr($names[2], 0, 3) == 'COR' ? 'COR' : strtoupper($names[2]);
@@ -1016,6 +1032,7 @@ class FastMovie
             case 'HMI':
             case 'MDI':
             case 'GONG':
+            case 'CCOR':
                 break;                                  // grayscale, no colour table
             case 'EIT':
                 $table = $tables . 'SOHO_EIT_' . ($names[3] ?? $names[2]) . '.png';
@@ -1095,6 +1112,11 @@ class FastMovie
                 } else {
                     $recipe['palettedJP2'] = true;
                 }
+                break;
+            case 'SPICE':
+                // Grayscale rasters with rectangular, rotated pixels: placed
+                // through the PC matrix when the header provides one (see
+                // buildLayer()'s hasUsableWCS() probe).
                 break;
             default:
                 throw new Exception('No image type for layer ' . join('/', $names), 30);
@@ -1195,6 +1217,83 @@ class FastMovie
     }
 
     /**
+     * Decodes a whole JP2 and places it on the frame through its full WCS:
+     * the CD matrix (CDELT and PC) maps raster pixels to arcseconds, so a
+     * raster with rectangular or rotated pixels (SPICE) lands where its
+     * header says, as one affine distortion of the native pixels. The same
+     * transform as Image_ImageType_SPICEImage draws for screenshots.
+     *
+     * The whole raster is decoded, not a sub-region: a rotated raster can
+     * cross the viewport even when its unrotated rectangle does not. No
+     * occulter mask.
+     */
+    private function decodeWcsLayer(array $jp2, \Image_JPEG2000_JP2ImageXMLBox $header, array $recipe, int $opacity, ?string $difference, $maskOffsetX = 0, $maskOffsetY = 0): Imagick
+    {
+        $cd     = $header->getCDMatrix();
+        $sun    = $header->getRefPixelCoords();   // CRPIX - inverse(CD) * CRVAL
+
+        // The same 1 AU normalisation as the tile metadata: the stored scale
+        // is |CDELT1| * DSUN/AU, not a second WCS transform.
+        $factor = $jp2['scale'] / $header->getImagePlateScale() / $this->roi->imageScale();
+        $a = $cd[0][0] * $factor;
+        $b = -$cd[1][0] * $factor;
+        $c = -$cd[0][1] * $factor;
+        $d = $cd[1][1] * $factor;
+
+        // The tile grid's origin is refPixelX and height - refPixelY:
+        // conjugating CD by the Y flip turns FITS Y-up into raster Y-down.
+        // Neither CROTA nor another rotation is applied after this affine;
+        // a following viewport shifts it by the frame's drift.
+        $tx = -$a * $sun[0] - $c * ($jp2['height'] - $sun[1])
+            - $this->roi->left() / $this->roi->imageScale() - $this->timeOffsetX;
+        $ty = -$b * $sun[0] - $d * ($jp2['height'] - $sun[1])
+            - $this->roi->top() / $this->roi->imageScale() - $this->timeOffsetY;
+
+        $region = ['left' => 0, 'top' => 0, 'right' => $jp2['width'], 'bottom' => $jp2['height']];
+        $input  = $this->directory . 'frames/' . rand() . '.pgm';
+        $this->extractRegion($jp2, $input, $region, 0);
+
+        $image = new Imagick($input);
+
+        $applyColorTable = true;
+        if ($difference !== null) {
+            $image = $this->subtractDifferenceImage($image, $jp2, $difference, $region, 0, '.pgm');
+            $applyColorTable = false;
+        }
+
+        // The brightness correction, if there is one, is folded into the table.
+        if ($recipe['colorTable'] && $applyColorTable) {
+            $image->clutImage(self::colorTableFor($recipe['colorTable'], $recipe['brightness']));
+        }
+
+        // Grayscale pixels must take RGB layers below without pulling their
+        // colour tables to grayscale when composited.
+        $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+
+        // Transparency: a coronagraph is cut out with its occulter mask,
+        // everything else just gets its opacity. The mask is applied here,
+        // in JP2 pixel space, before the affine places the image on the canvas.
+        if ($recipe['mask'] !== null) {
+            $this->clipOcculter($image, $recipe['mask'], $jp2, $region, 0, $maskOffsetX, $maskOffsetY, $jp2['width'], $jp2['height'], $opacity);
+        } else {
+            $this->setOpacity($image, $opacity);
+        }
+        $image->setImageVirtualPixelMethod(Imagick::VIRTUALPIXELMETHOD_TRANSPARENT);
+        $image->setImageBackgroundColor('transparent');
+        $image->setImagePage(0, 0, 0, 0);
+        $image->setImageArtifact('distort:viewport', sprintf('%dx%d+0+0',
+            round($this->roi->getPixelWidth()), round($this->roi->getPixelHeight())));
+        $image->distortImage(Imagick::DISTORTION_AFFINEPROJECTION, [$a, $b, $c, $d, $tx, $ty], false);
+        $image->setImagePage(0, 0, 0, 0);
+        $image->setImageDepth(8);
+
+        if (@file_exists($input)) {
+            @unlink($input);
+        }
+        return $image;
+    }
+
+    /**
      * The colour table to apply to the decoded 8-bit grayscale image, with
      * the brightness correction folded in when one is set.
      *
@@ -1247,27 +1346,29 @@ class FastMovie
      * Runs kdu_expand to decode $region of the JP2 into $outputFile (a PGM, or
      * a BMP for a paletted JP2), at 1/2^$reduce of its resolution. Retried
      * twice; kdu_expand prints at most 6 lines when it succeeds.
+     *
+     * The region is snapped to the nearest whole JP2 pixels aligned to
+     * 2^$reduce (the whole raster of a WCS layer is unchanged) and sent as
+     * an exact -region (see Image_JPEG2000_JP2Image::regionString()); the
+     * decoded size is then checked and a mismatch reported to Sentry.
      */
     private function extractRegion(array $jp2, string $outputFile, array $region, $reduce): void
     {
+        $reduce = (int) $reduce;
         $cmd = HV_KDU_EXPAND . ' -i ' . $jp2['path'] . ' -o ' . $outputFile . ' ';
         if ($reduce > 0) {
             $cmd .= '-reduce ' . $reduce . ' ';
         }
 
-        // The region as fractions of the image: {top,left},{height,width},
-        // 6 characters each, never negative.
-        $fraction = function ($value) {
-            return substr($value > 0.0001 ? $value : 0, 0, 6);
-        };
-        $cmd .= sprintf('-region {%s,%s},{%s,%s}',
-            $fraction($region['top'] / $jp2['height']), $fraction($region['left'] / $jp2['width']),
-            $fraction(($region['bottom'] - $region['top']) / $jp2['height']),
-            $fraction(($region['right'] - $region['left']) / $jp2['width']));
+        $px = \Image_JPEG2000_JP2Image::snapRegion($region, (int) $jp2['width'], (int) $jp2['height'], $reduce, false);
+        $regionString = \Image_JPEG2000_JP2Image::regionString($px, (int) $jp2['width'], (int) $jp2['height']);
+        $cmd .= $regionString;
 
+        \Image_JPEG2000_JP2Image::setClientRoiContext($this->roi);
         for ($attempt = 0; $attempt < 3; $attempt++) {
             exec(escapeshellcmd($cmd) . ' 2>&1', $out, $ret);
             if ($ret == 0 && sizeof($out) <= 6) {
+                \Image_JPEG2000_JP2Image::verifyExtraction($jp2['path'], $outputFile, $px, $reduce, $regionString);
                 return;
             }
             usleep(200000);

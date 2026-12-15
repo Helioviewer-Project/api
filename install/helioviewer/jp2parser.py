@@ -143,6 +143,16 @@ class JP2parser:
 
         image['storage_path'] = self.get_storage_suffix(image)
 
+        # Keep the archive path based on the scan start, even across midnight.
+        if image['instrument'].upper() == "SPICE":
+            for key in ("date-avg", "date_avg"):
+                value = imageData.meta.get(key)
+                if value and str(value).strip():
+                    image['date'] = Time(str(value).strip(), scale="utc")
+                    break
+            else:
+                raise ValueError(f"Missing DATE-AVG/DATE_AVG in SPICE JP2: {self._filepath}")
+
         return image
 
     def get_storage_suffix(self, imageData):
