@@ -117,7 +117,7 @@ def test_spice_detection_keys_ignore_detector():
     ]
 
 
-def test_spice_metadata_extraction(monkeypatch):
+def _make_spice_parser(monkeypatch, image_data):
     parser = JP2parser.__new__(JP2parser)
     parser._filepath = (
         "solo_L4_spice-n-ras_20231202T061922_218104664-000_0_3.jp2"
@@ -127,7 +127,7 @@ def test_spice_metadata_extraction(monkeypatch):
     monkeypatch.setattr(
         parser,
         "getImageMap",
-        lambda: FakeImageData(),
+        lambda: image_data,
     )
     monkeypatch.setattr(
         parser,
@@ -169,8 +169,30 @@ def test_spice_metadata_extraction(monkeypatch):
         ),
     )
 
+    return parser
+
+
+def test_spice_metadata_extraction_requires_date_avg(monkeypatch):
+    parser = _make_spice_parser(monkeypatch, FakeImageData())
+
+    with pytest.raises(
+        ValueError,
+        match="Missing DATE-AVG/DATE_AVG in SPICE JP2",
+    ):
+        parser.getData()
+
+
+def test_spice_metadata_extraction(monkeypatch):
+    image_data = FakeImageData()
+    image_data.meta = {
+        "cmpnam": "O VI 103.19 nm",
+        "date-avg": "2023-12-02T06:25:00.000",
+    }
+    parser = _make_spice_parser(monkeypatch, image_data)
+
     image = parser.getData()
 
+    assert image["date"].isot == "2023-12-02T06:25:00.000"
     assert image["observatory"] == "Solar_Orbiter"
     assert image["instrument"] == "SPICE"
     assert image["detector"] == "SW"
