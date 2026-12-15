@@ -1,32 +1,45 @@
-name: Push dockers
+name: Push images
 
-# On a merge to main that changes what the images are made of (and on the "Run workflow"
-# button): build php, python and movie-worker from docker/ and push them to ghcr as :latest
-# and :<commit>. Pull requests never push; the helioviewer-docker action builds the images
-# from a pull request that changes these files, and the tests run on them.
+# check: on pull requests and merges that change what the images are made of, the CMD of
+#        php.Dockerfile must match the default CMD of its base image (docker/tests/).
+# push-images: on a merge to main (and the "Run workflow" button), build php, python and
+#        movie-worker from docker/ and push them to ghcr. Pull requests do not push: the
+#        helioviewer-docker action builds the images from the pull request when it changes
+#        these files, and the tests run on them.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "docker/**"
+      - "install/test_requirements.txt"
+      - "install/kakadu/**"
+      - ".github/workflows/push-images.yml"
   push:
     branches: [ "main" ]
     paths:
       - "docker/**"
       - "install/test_requirements.txt"
       - "install/kakadu/**"
-      - ".github/workflows/push-dockers.yml"
+      - ".github/workflows/push-images.yml"
 
 permissions:
   contents: read
   packages: write
 
 jobs:
-  push-images:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      # Same test as check-dockers.yml: a wrong CMD must not be pushed.
       - name: The CMD of php.Dockerfile matches its base image
         run: bash docker/tests/test_php_cmd_matches_upstream.sh
+
+  push-images:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
       # The docker driver keeps the php image on the runner, so the FROM of movies.Dockerfile finds it.
       - name: Set up Docker Buildx
