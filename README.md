@@ -13,7 +13,7 @@ To use Helioviewer, it is not neccessary to install any new software, simply vis
 ## Installation
 
 If you wish to run your own local copy of Helioviewer.org, you have 2 options.
-- Through the development [container](https://hub.docker.com/r/dgarciabriseno/helioviewer.org-docker).
+- Through the development environment [helioviewer.org-docker](https://github.com/Helioviewer-Project/helioviewer.org-docker), which starts the stack from the published images. The php, python and movie-worker images are built from the `docker/` folder of this repo.
 - Manual Installation with instructions [here](https://helioviewer-project.github.io/install/).
     
 ## Development
