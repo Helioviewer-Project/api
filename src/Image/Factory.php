@@ -40,6 +40,10 @@ class Image_Factory {
         else if ($image['uiLabels'][0]['name'] == 'PUNCH') {
             $type = 'PUNCHImage';
         }
+        else if (isset($image['uiLabels'][1]['name'])
+            && $image['uiLabels'][1]['name'] === 'CCOR-1') {
+            $type = 'CCORImage';
+        }
         else if (count($image['uiLabels']) >=2) {
             $type = strtoupper($image['uiLabels'][1]['name']).'Image';
         }
