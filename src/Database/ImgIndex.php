@@ -1157,7 +1157,11 @@ class Database_ImgIndex {
             // Gong is an exception because it has this duplicate property (observatory: GONG, instrument: GONG)
             // but both properties are in the database because the properties in FITS are (observatory: NSO-GONG, instrument: GONG).
             // Because of this, the iteration shouldn't be skipped for GONG.
-            if(($previousAttr != $property || $property == 'Any' || $property == "GONG")){
+            // CCOR-1 also has identical instrument and detector names.
+            if (($previousAttr != $property
+                || $property == 'Any'
+                || $property == "GONG"
+                || $property == "CCOR-1")) {
 	            $i = intval($i);
 	            $property = $this->_dbConnection->link->real_escape_string($property);
 
