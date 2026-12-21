@@ -41,7 +41,7 @@ class Image_Factory {
             $type = 'PUNCHImage';
         }
         else if (isset($image['uiLabels'][1]['name'])
-            && $image['uiLabels'][1]['name'] === 'CCOR-1') {
+            && in_array($image['uiLabels'][1]['name'], ['CCOR-1', 'CCOR-2'], true)) {
             $type = 'CCORImage';
         }
         else if (count($image['uiLabels']) >=2) {

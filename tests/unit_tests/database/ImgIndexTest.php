@@ -138,5 +138,22 @@ final class ImgIndexTest extends TestCase
         );
     }
 
+    public function testCCOR2DatasourceWithDuplicateNames(): void
+    {
+        $imgIndex = new ImgIndexHarness();
+
+        $result = $imgIndex->getDatasourceInformationFromNames([
+            "SOLAR-1", "CCOR-2", "CCOR-2", "white-light"
+        ]);
+
+        $this->assertIsArray($result);
+        $this->assertEquals(133, $result['id']);
+
+        $this->assertSame(
+            ["SOLAR-1", "CCOR-2", "CCOR-2", "white-light"],
+            array_column($result['uiLabels'], 'name')
+        );
+    }
+
 }
 

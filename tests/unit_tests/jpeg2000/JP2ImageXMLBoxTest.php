@@ -73,4 +73,24 @@ final class JP2ImageXMLBoxTest extends TestCase
         $this->assertEquals(0.0, $crval[0]);
         $this->assertEquals(0.0, $crval[1]);
     }
+
+    // SOLAR-1 CCOR-2 files contain an all-0 PC matrix, which must be
+    // treated as absent (identity) instead of producing a singular CD matrix.
+    public function test_allZeroPCMatrixTreatedAsIdentity(): void {
+        $test_file = __DIR__ . "/test_data/2025_04_25__19_45_08__SWFO-L1_CCOR-2_3_WHITE.jp2";
+        $xmlBox = new Image_JPEG2000_JP2ImageXMLBox($test_file);
+
+        $this->assertEquals(
+            [[1.0, 0.0], [0.0, 1.0]],
+            $xmlBox->getPCMatrix()
+        );
+
+        // Previously threw "The two-dimensional CD matrix is singular."
+        $ref = $xmlBox->getRefPixelCoords();
+        $this->assertIsArray($ref);
+        $this->assertCount(2, $ref);
+        foreach ($ref as $coord) {
+            $this->assertTrue(is_finite((float) $coord));
+        }
+    }
 }
