@@ -273,8 +273,9 @@ class Image_JPEG2000_JP2ImageXMLBox {
     /**
      * Checks whether an axis is expressed in degrees.
      *
-     * 'deg' is the FITS standard unit, but SOLAR-1 CCOR-2 files use
-     * the non-standard 'degrees', so the spelled-out forms are accepted too.
+     * 'deg' is the FITS standard unit, but pre-launch SOLAR-1 CCOR-2 files
+     * used the non-standard 'degrees', so the spelled-out forms are accepted
+     * too.
      */
     private function _axisUsesWholeDegrees(int $axis): bool {
         return in_array(
@@ -398,8 +399,8 @@ class Image_JPEG2000_JP2ImageXMLBox {
      * FITS WCS defines an identity matrix when PC keywords are absent.
      *
      * An all-zero PC matrix is treated as absent as well. It is not a
-     * valid transform (it is singular), and SOLAR-1 CCOR-2 files contain
-     * an all-0 PC matrix (PC1_1 = PC1_2 = PC2_1 = PC2_2 = 0).
+     * valid transform (it is singular), and pre-launch SOLAR-1 CCOR-2 files
+     * contained an all-0 PC matrix (PC1_1 = PC1_2 = PC2_1 = PC2_2 = 0).
      */
     public function getPCMatrix(): array {
         $pc = array(

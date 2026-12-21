@@ -1,0 +1,10 @@
+<!-- Synthetic header for testing a non-identity (rotation) PC matrix. -->
+<fits>
+  <CTYPE1>HPLN-ZPN</CTYPE1><CTYPE2>HPLT-ZPN</CTYPE2>
+  <CUNIT1>deg</CUNIT1><CUNIT2>deg</CUNIT2>
+  <CDELT1>0.1</CDELT1><CDELT2>0.1</CDELT2>
+  <CRPIX1>500.5</CRPIX1><CRPIX2>460.5</CRPIX2>
+  <CRVAL1>0.1</CRVAL1><CRVAL2>-0.2</CRVAL2>
+  <PC1_1>0.8</PC1_1><PC1_2>0.6</PC1_2><PC2_1>-0.6</PC2_1><PC2_2>0.8</PC2_2>
+  <NAXIS1>1024</NAXIS1><NAXIS2>960</NAXIS2>
+</fits>
