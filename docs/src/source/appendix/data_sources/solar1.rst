@@ -1,10 +1,10 @@
-SWFO-L1
+SOLAR-1
 -------
 
-.. table:: SWFO-L1 Data Sources
+.. table:: SOLAR-1 Data Sources
 
     +-----------+----------------+-------------+------------+-------------+
     | Source ID |  Description   | Observatory | Instrument | Measurement |
     +===========+================+=============+============+=============+
-    | 133       | SWFO-L1 CCOR-2 | SWFO-L1     | CCOR       | CCOR-2      |
+    | 133       | SOLAR-1 CCOR-2 | SOLAR-1     | CCOR       | CCOR-2      |
     +-----------+----------------+-------------+------------+-------------+
