@@ -1018,6 +1018,9 @@ class FastMovie
             $instrument = 'RHESSI';
         } elseif ($names[0] == 'PUNCH') {
             $instrument = 'PUNCH';
+        } elseif (isset($names[1]) && in_array($names[1], ['CCOR-1', 'CCOR-2'], true)) {
+            // Mirrors Image_Factory::getImageClass(): both map to CCORImage.
+            $instrument = 'CCOR';
         } else {
             $instrument = strtoupper($names[1]);
         }
