@@ -19,6 +19,6 @@ parameter shown in the following tables.
 .. include:: data_sources/gong.rst
 .. include:: data_sources/rhessi.rst
 .. include:: data_sources/goes.rst
-.. include:: data_sources/swfo.rst
+.. include:: data_sources/solar1.rst
 .. include:: data_sources/punch.rst
 

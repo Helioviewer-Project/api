@@ -228,8 +228,8 @@ class JP2parser:
         any overrides we need to apply.
         """
         observatory = imageData.observatory.strip().replace(" ","_")
-        if observatory == "CCOR-2":
-            return "SWFO-L1"
+        if observatory in ("CCOR-2", "SWFO-L1", "SOLAR-1"):
+            return "SOLAR-1"
         if observatory == "CCOR-1":
             return "GOES-19"
         else:
@@ -288,7 +288,7 @@ class JP2parser:
         """
         header = self.get_header()
         if (patch_cunit):
-            # Patch for SWFO-L1 CCOR-2, CUNIT1 and 2 contain 'degrees'
+            # Patch for SOLAR-1 CCOR-2, CUNIT1 and 2 contain 'degrees'
             if (header[0]['CUNIT1'] == 'degrees' and header[0]['CUNIT2'] == 'degrees'):
                 header[0]['CUNIT1'] = 'deg'
                 header[0]['CUNIT2'] = 'deg'

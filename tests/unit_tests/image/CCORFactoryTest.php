@@ -33,6 +33,10 @@ final class CCORFactoryTest extends TestCase
                 ['GOES', 'CCOR-1', 'CCOR-1', 'white-light'],
                 'Image_ImageType_CCORImage'
             ],
+            'CCOR-2' => [
+                ['SOLAR-1', 'CCOR-2', 'CCOR-2', 'white-light'],
+                'Image_ImageType_CCORImage'
+            ],
             'AIA' => [
                 ['SDO', 'AIA', '304'],
                 'Image_ImageType_AIAImage'
