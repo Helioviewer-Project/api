@@ -121,36 +121,30 @@ final class ImgIndexTest extends TestCase
         $this->assertEquals($expected, $result);
     }
 
-    public function testCCOR1DatasourceWithDuplicateNames(): void
+    public static function ccorDatasourceProvider(): array
     {
-        $imgIndex = new ImgIndexHarness();
-
-        $result = $imgIndex->getDatasourceInformationFromNames([
-            "GOES", "CCOR-1", "CCOR-1", "white-light"
-        ]);
-
-        $this->assertIsArray($result);
-        $this->assertEquals(132, $result['id']);
-
-        $this->assertSame(
-            ["GOES", "CCOR-1", "CCOR-1", "white-light"],
-            array_column($result['uiLabels'], 'name')
-        );
+        return [
+            'CCOR-1' => [["GOES", "CCOR-1", "white-light"], 132],
+            'CCOR-2' => [["SOLAR-1", "CCOR-2", "white-light"], 133],
+            // Legacy 4-name layer strings (saved URLs / shared links) from when
+            // CCOR had a redundant Detector level. The repeated name is skipped.
+            'CCOR-1 legacy' => [["GOES", "CCOR-1", "CCOR-1", "white-light"], 132],
+            'CCOR-2 legacy' => [["SOLAR-1", "CCOR-2", "CCOR-2", "white-light"], 133],
+        ];
     }
 
-    public function testCCOR2DatasourceWithDuplicateNames(): void
+    /** @dataProvider ccorDatasourceProvider */
+    public function testCCORDatasourceResolvesToThreeLevels(array $names, int $expectedId): void
     {
         $imgIndex = new ImgIndexHarness();
 
-        $result = $imgIndex->getDatasourceInformationFromNames([
-            "SOLAR-1", "CCOR-2", "CCOR-2", "white-light"
-        ]);
+        $result = $imgIndex->getDatasourceInformationFromNames($names);
 
         $this->assertIsArray($result);
-        $this->assertEquals(133, $result['id']);
+        $this->assertEquals($expectedId, $result['id']);
 
         $this->assertSame(
-            ["SOLAR-1", "CCOR-2", "CCOR-2", "white-light"],
+            array_values(array_unique($names)),
             array_column($result['uiLabels'], 'name')
         );
     }
