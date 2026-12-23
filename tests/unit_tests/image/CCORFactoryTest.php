@@ -30,11 +30,11 @@ final class CCORFactoryTest extends TestCase
     {
         return [
             'CCOR-1' => [
-                ['GOES', 'CCOR-1', 'CCOR-1', 'white-light'],
+                ['GOES', 'CCOR-1', 'white-light'],
                 'Image_ImageType_CCORImage'
             ],
             'CCOR-2' => [
-                ['SOLAR-1', 'CCOR-2', 'CCOR-2', 'white-light'],
+                ['SOLAR-1', 'CCOR-2', 'white-light'],
                 'Image_ImageType_CCORImage'
             ],
             'AIA' => [

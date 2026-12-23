@@ -91,10 +91,15 @@ class JP2parser:
         image['observatory'] = self.get_observatory(imageData)
         image['instrument'] = self.get_instrument(imageData)
         image['detector'] = imageData.detector
-        if image['instrument'] == "CCOR1":  # BIG ugly hack because a MAP for CCOR-1 does not exist in map_factory
+        # CCOR has no separate detector (like EIT/AIA), so set detector = instrument;
+        # insert_images skips repeated leaves, giving the 3-level lookup
+        # observatory -> instrument -> measurement that matches datasource_property.
+        if image['instrument'] == "CCOR1":
             imageData.nickname = 'CCOR-1'
+            image['detector'] = image['instrument']
         elif image['instrument'] == "CCOR2":
             imageData.nickname = 'CCOR-2'
+            image['detector'] = image['instrument']
         elif image['observatory'] == 'PUNCH':
             # For PUNCH, the different types (e.g. CAM, PAM) are only in the file name,
             # not anywhere inside the metadata.
