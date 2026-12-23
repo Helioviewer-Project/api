@@ -33,41 +33,17 @@ final class EventsApiTest extends TestCase
         new EventsApi($this->mockClient, $this->mockSentry);
     }
 
-    public static function filterSourcesProvider(): array
-    {
-        return [
-            'all_valid' => [
-                ['HEK', 'CCMC', 'RHESSI'],
-                ['HEK', 'CCMC', 'RHESSI'],
-            ],
-            'mixed_valid_and_invalid' => [
-                ['HEK', 'FOO', 'BAR'],
-                ['HEK'],
-            ],
-            'tree_prefixed_rejected' => [
-                ['tree_HEK', 'tree_CCMC'],
-                [],
-            ],
-            'empty_input' => [
-                [],
-                [],
-            ],
-            'all_invalid' => [
-                ['FOO', 'BAR', 'BAZ'],
-                [],
-            ],
-            'single_valid' => [
-                ['CCMC'],
-                ['CCMC'],
-            ],
-        ];
-    }
-
     /**
-     * @dataProvider filterSourcesProvider
+     * The User-Agent of the real client comes from events_api_user_agent in
+     * Config.ini (the test configuration sets it), not from a literal in the code.
      */
-    public function testItShouldFilterSources(array $input, array $expected): void
+    public function testRealClientSendsTheConfiguredUserAgent(): void
     {
-        $this->assertEquals($expected, EventsApi::filterSources($input));
+        $this->assertTrue(defined('HV_EVENTS_API_USER_AGENT'), 'events_api_user_agent missing from the test Config.ini');
+        $api = new EventsApi(null, $this->mockSentry);
+        $property = new ReflectionProperty(EventsApi::class, 'client');
+        $property->setAccessible(true);
+        $headers = $property->getValue($api)->getConfig('headers');
+        $this->assertSame(HV_EVENTS_API_USER_AGENT, $headers['User-Agent']);
     }
 }

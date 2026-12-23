@@ -8,24 +8,13 @@
         "make-test-config": "management/ci/make_test_config.sh settings/Config.ini settings/Private.php",
         "container-setup": "management/ci/container_setup.sh"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/dgarciabriseno/helioviewer-event-interface.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/dgarciabriseno/device-detector.git"
-        }
-    ],
     "autoload": {
         "psr-4": {
             "Helioviewer\\Api\\": "src/"
         }
     },
     "require": {
-        "helioviewer/event-interface": "^0.3.2",
-        "matomo/device-detector": "dev-master",
+        "matomo/device-detector": "^6.5",
         "opis/json-schema": "^2.3",
         "google/apiclient": "^2.16",
         "sentry/sentry": "^4.8"

@@ -1,0 +1,76 @@
+name: Push images
+
+# On a merge to main that changes what the images are made of (and on the "Run workflow"
+# button): check that the CMD written in php.Dockerfile still matches the default CMD of its
+# base image (the Dockerfile sets an ENTRYPOINT, which drops the inherited CMD, so it repeats
+# it by hand), then build php, python and movie-worker from docker/ and push them to ghcr.
+# Pull requests do not push: the helioviewer-docker action builds the images from a pull
+# request that changes these files, and the tests run on them.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "docker/**"
+      - "install/test_requirements.txt"
+      - "install/kakadu/**"
+      - ".github/workflows/push-images.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  push-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The CMD of php.Dockerfile matches its base image
+        run: bash docker/tests/test_php_cmd_matches_upstream.sh
+
+      # The docker driver keeps the php image on the runner, so the FROM of movies.Dockerfile finds it.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push the python image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/python.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/helioviewer-project/python:latest
+            ghcr.io/helioviewer-project/python:${{ github.sha }}
+
+      - name: Build and push the php image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/php.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/helioviewer-project/php:latest
+            ghcr.io/helioviewer-project/php:${{ github.sha }}
+
+      - name: Build and push the movie-worker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/movies.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/helioviewer-project/movie-worker:latest
+            ghcr.io/helioviewer-project/movie-worker:${{ github.sha }}

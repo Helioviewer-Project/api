@@ -73,4 +73,54 @@ final class JP2ImageXMLBoxTest extends TestCase
         $this->assertEquals(0.0, $crval[0]);
         $this->assertEquals(0.0, $crval[1]);
     }
+
+    // Pre-launch SOLAR-1 CCOR-2 files contained an all-0 PC matrix, which
+    // must be treated as absent (identity) instead of producing a singular
+    // CD matrix. Tested with a synthetic header.
+    public function test_allZeroPCMatrixTreatedAsIdentity(): void {
+        $test_file = __DIR__ . "/test_data/ccor2_zero_pc_matrix.xml";
+        $xmlBox = new Image_JPEG2000_JP2ImageXMLBox($test_file);
+
+        $this->assertEquals(
+            [[1.0, 0.0], [0.0, 1.0]],
+            $xmlBox->getPCMatrix()
+        );
+
+        // Previously threw "The two-dimensional CD matrix is singular."
+        $ref = $xmlBox->getRefPixelCoords();
+        $this->assertCount(2, $ref);
+
+        // With an identity PC matrix: CRPIX - CRVAL / CDELT
+        // x: 500.5 - 0.1 / 0.1 = 499.5
+        // y: 460.5 + 0.2 / 0.1 = 462.5
+        $this->assertEqualsWithDelta(499.5, $ref[0], 1e-9);
+        $this->assertEqualsWithDelta(462.5, $ref[1], 1e-9);
+    }
+
+    // SOLAR-1 CCOR-2 flight files have a real PC matrix (a rotation) and
+    // use the standard 'deg' unit. Tested with a synthetic header.
+    public function test_rotatedPCMatrixReadFromHeader(): void {
+        $test_file = __DIR__ . "/test_data/ccor2_rotated_pc_matrix.xml";
+        $xmlBox = new Image_JPEG2000_JP2ImageXMLBox($test_file);
+
+        $pc = $xmlBox->getPCMatrix();
+        $this->assertEqualsWithDelta(0.8, $pc[0][0], 1e-9);
+        $this->assertEqualsWithDelta(0.6, $pc[0][1], 1e-9);
+        $this->assertEqualsWithDelta(-0.6, $pc[1][0], 1e-9);
+        $this->assertEqualsWithDelta(0.8, $pc[1][1], 1e-9);
+
+        // CDELT 0.1 deg = 360 arcsec
+        $scales = $xmlBox->getImagePlateScales();
+        $this->assertEqualsWithDelta(360.0, $scales[0], 1e-9);
+        $this->assertEqualsWithDelta(360.0, $scales[1], 1e-9);
+
+        // CRPIX - CD^-1 * CRVAL, with CD = 360 * PC (det 360^2) and
+        // CRVAL = (360, -720) arcsec:
+        // x: 500.5 - (0.8 * 360 - 0.6 * -720) / 360 = 500.5 - 2 = 498.5
+        // y: 460.5 - (0.6 * 360 + 0.8 * -720) / 360 = 460.5 + 1 = 461.5
+        $ref = $xmlBox->getRefPixelCoords();
+        $this->assertCount(2, $ref);
+        $this->assertEqualsWithDelta(498.5, $ref[0], 1e-9);
+        $this->assertEqualsWithDelta(461.5, $ref[1], 1e-9);
+    }
 }

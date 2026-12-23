@@ -120,5 +120,40 @@ final class ImgIndexTest extends TestCase
         ]);
         $this->assertEquals($expected, $result);
     }
+
+    public function testCCOR1DatasourceWithDuplicateNames(): void
+    {
+        $imgIndex = new ImgIndexHarness();
+
+        $result = $imgIndex->getDatasourceInformationFromNames([
+            "GOES", "CCOR-1", "CCOR-1", "white-light"
+        ]);
+
+        $this->assertIsArray($result);
+        $this->assertEquals(132, $result['id']);
+
+        $this->assertSame(
+            ["GOES", "CCOR-1", "CCOR-1", "white-light"],
+            array_column($result['uiLabels'], 'name')
+        );
+    }
+
+    public function testCCOR2DatasourceWithDuplicateNames(): void
+    {
+        $imgIndex = new ImgIndexHarness();
+
+        $result = $imgIndex->getDatasourceInformationFromNames([
+            "SOLAR-1", "CCOR-2", "CCOR-2", "white-light"
+        ]);
+
+        $this->assertIsArray($result);
+        $this->assertEquals(133, $result['id']);
+
+        $this->assertSame(
+            ["SOLAR-1", "CCOR-2", "CCOR-2", "white-light"],
+            array_column($result['uiLabels'], 'name')
+        );
+    }
+
 }
 

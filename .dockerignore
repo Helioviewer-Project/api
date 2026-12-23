@@ -1,0 +1,6 @@
+# The images are built with the api root as context, but they only copy these files
+# (see the COPY lines of docker/*.Dockerfile). Everything else stays out of the context.
+*
+!docker/
+!install/kakadu/
+!install/test_requirements.txt

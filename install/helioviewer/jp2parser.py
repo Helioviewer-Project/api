@@ -143,6 +143,16 @@ class JP2parser:
 
         image['storage_path'] = self.get_storage_suffix(image)
 
+        # Keep the archive path based on the scan start, even across midnight.
+        if image['instrument'].upper() == "SPICE":
+            for key in ("date-avg", "date_avg"):
+                value = imageData.meta.get(key)
+                if value and str(value).strip():
+                    image['date'] = Time(str(value).strip(), scale="utc")
+                    break
+            else:
+                raise ValueError(f"Missing DATE-AVG/DATE_AVG in SPICE JP2: {self._filepath}")
+
         return image
 
     def get_storage_suffix(self, imageData):
@@ -218,8 +228,8 @@ class JP2parser:
         any overrides we need to apply.
         """
         observatory = imageData.observatory.strip().replace(" ","_")
-        if observatory == "CCOR-2":
-            return "SWFO-L1"
+        if observatory in ("CCOR-2", "SWFO-L1", "SOLAR-1"):
+            return "SOLAR-1"
         if observatory == "CCOR-1":
             return "GOES-19"
         else:
@@ -278,7 +288,7 @@ class JP2parser:
         """
         header = self.get_header()
         if (patch_cunit):
-            # Patch for SWFO-L1 CCOR-2, CUNIT1 and 2 contain 'degrees'
+            # Patch for SOLAR-1 CCOR-2, CUNIT1 and 2 contain 'degrees'
             if (header[0]['CUNIT1'] == 'degrees' and header[0]['CUNIT2'] == 'degrees'):
                 header[0]['CUNIT1'] = 'deg'
                 header[0]['CUNIT2'] = 'deg'

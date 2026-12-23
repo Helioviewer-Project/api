@@ -1,0 +1,32 @@
+name: 'Build the Helioviewer api images'
+description: >-
+  Builds the php, movie-worker and python images from the api checkout at api-path
+  when that checkout differs from api main in docker/, install/test_requirements.txt
+  or install/kakadu/. The images stay on the runner under the names compose.yaml
+  pulls, so the tests run on them. Otherwise nothing is built and the published
+  images are pulled as usual. Nothing is pushed here: the Docker images workflow
+  pushes after a merge.
+
+inputs:
+  api-path:
+    description: 'Folder where the api repository is checked out'
+    required: false
+    default: '.'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Build php, movie-worker and python when this commit changes them
+      shell: bash
+      working-directory: ${{ inputs.api-path }}
+      run: |
+        git fetch -q origin main
+        if git diff --quiet FETCH_HEAD -- docker install/test_requirements.txt install/kakadu; then
+          echo "docker/ unchanged against api main: the images are pulled"
+          exit 0
+        fi
+        echo "docker/ changed against api main: building php, movie-worker and python from this api commit"
+        # php first: movies.Dockerfile is FROM the php image
+        docker build -t ghcr.io/helioviewer-project/php -f docker/php.Dockerfile .
+        docker build -t ghcr.io/helioviewer-project/movie-worker -f docker/movies.Dockerfile .
+        docker build -t ghcr.io/helioviewer-project/python -f docker/python.Dockerfile .
