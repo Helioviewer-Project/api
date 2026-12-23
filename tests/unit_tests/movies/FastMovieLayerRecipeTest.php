@@ -22,8 +22,8 @@ final class FastMovieLayerRecipeTest extends TestCase
     public static function ccorProvider(): array
     {
         return [
-            'CCOR-2 on SOLAR-1' => [['SOLAR-1', 'CCOR-2', 'CCOR-2', 'white-light']],
-            'CCOR-1 on GOES-19' => [['GOES-19', 'CCOR-1', 'CCOR-1', 'white-light']],
+            'CCOR-2 on SOLAR-1' => [['SOLAR-1', 'CCOR-2', 'white-light']],
+            'CCOR-1 on GOES-19' => [['GOES-19', 'CCOR-1', 'white-light']],
         ];
     }
 
