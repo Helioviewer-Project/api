@@ -76,7 +76,7 @@ function logException(Exception $exception, string $prefix='') {
 }
 
 /**
- * Logs an error message to the log whose location is specified in Config.ini
+ * Logs an error message to the log under HV_LOG_DIR (src/Config.php)
  *
  * @param string $error The body of the error message to be logged.
  *

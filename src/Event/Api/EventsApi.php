@@ -91,7 +91,7 @@ class EventsApi implements EventsApiInterface {
 
     /**
      * Upstream-imposed cap on timestamps per batch request. Driven by
-     * HV_EVENTS_API_EVENTS_PER_FRAME_MAX_CHUNK_SIZE in Config.ini.
+     * HV_EVENTS_API_EVENTS_PER_FRAME_MAX_CHUNK_SIZE in .env.
      */
     public static function maxChunkSize(): int
     {
@@ -102,7 +102,7 @@ class EventsApi implements EventsApiInterface {
 
     /**
      * Upstream-imposed cap on selections per frames_with_selections request.
-     * Driven by HV_EVENTS_API_EVENTS_PER_FRAME_MAX_SELECTIONS in Config.ini.
+     * Driven by HV_EVENTS_API_EVENTS_PER_FRAME_MAX_SELECTIONS in .env.
      */
     /**
      * How many frames_with_selections chunk requests run at the same time
@@ -136,7 +136,7 @@ class EventsApi implements EventsApiInterface {
      * @param SentryClientInterface|null $sentry Optional Sentry client for testing
      * @param int|null $concurrency Chunk requests in flight from this process (events_api_events_per_frame_concurrency)
      * @param EventsApiSlots|null $slots The box's cap on frames requests in flight; by default the one of
-     *        Config.ini (events_api_max_in_flight) with the real client, none with an injected one (tests)
+     *        .env (events_api_max_in_flight) with the real client, none with an injected one (tests)
      */
     public function __construct(ClientInterface $client = null, SentryClientInterface $sentry = null, ?int $concurrency = null, ?EventsApiSlots $slots = null)
     {

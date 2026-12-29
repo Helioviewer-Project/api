@@ -27,8 +27,7 @@ import logging
 import argparse
 from helioviewer import init_logger
 from helioviewer.hvpull.net.daemon import ImageRetrievalDaemon
-
-import configparser
+from helioviewer.settings import load as loadSettings
 
 def main():
     """Main application"""
@@ -39,19 +38,18 @@ def main():
                   ImageRetrievalDaemon.get_browsers(),
                   ImageRetrievalDaemon.get_downloaders())
 
-    # Parse configuration file
-    conf = get_config(args.config)
+    # .env: the repository root's, or the file given with -c
+    settings = loadSettings(args.config)
 
     # Configure loggings'
     if args.log is not None:
         logfile = os.path.abspath(args.log)
     else:
-        logfile = os.path.join(conf.get('directories', 'working_dir'),
-                               "log/hvpull.log")
+        logfile = os.path.join(settings.workingDir, "log/hvpull.log")
     init_logger(logfile)
 
     # Initialize daemon
-    daemon = ImageRetrievalDaemon(args.servers, args.browse_method, args.download_method, conf)
+    daemon = ImageRetrievalDaemon(args.servers, args.browse_method, args.download_method, settings)
 
     # Signal handlers
     def on_quit(signum, frame=None): # pylint: disable=W0613
@@ -67,22 +65,6 @@ def main():
     logging.info("Finished processing all files in requested time range")
     logging.info("Exiting HVPull")
 
-def get_config(filepath):
-    """Load configuration file"""
-    config = configparser.ConfigParser()
-
-    basedir = os.path.dirname(os.path.realpath(__file__))
-    default_userconfig = os.path.join(basedir, 'settings/settings.cfg')
-
-    if filepath is not None and os.path.isfile(filepath):
-        config.read(filepath)
-    elif os.path.isfile(default_userconfig):
-        config.read(default_userconfig)
-    else:
-        config.read(os.path.join(basedir, 'settings/settings.example.cfg'))
-
-    return config
-
 def get_args():
     parser = argparse.ArgumentParser(description='Retrieves JPEG 2000 images.', add_help=False)
     parser.add_argument('-h', '--help', help='Show this help message and exit', action='store_true')
@@ -97,7 +79,7 @@ def get_args():
     parser.add_argument('-e', '--end', metavar='date', dest='end',
                         help='Search for data with observation times earlier than this date/time (default: repeats indefinitely using updated UT)')
     parser.add_argument('-c', '--config-file', metavar='file', dest='config',
-                        help='Full path to hvpull user defined general configuration file')
+                        help='Path to a .env file (default: the one in the repository root)')
     parser.add_argument('-l', '--log-path', metavar='log', dest='log',
                         help='Filepath to use for logging events. Defaults to HVPull working directory.')
     parser.add_argument('-f', '--backfill', metavar='N_days', dest='backfill', nargs=2, type=int,

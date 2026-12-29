@@ -4,7 +4,7 @@ namespace Helioviewer\Api\Event\Api;
 
 /**
  * A cap on the events requests in flight from this box, held in Redis so
- * that every worker shares it (events_api_max_in_flight in Config.ini).
+ * that every worker shares it (events_api_max_in_flight in .env).
  *
  * The events server answers at its own pace and the proxy in front of it
  * cuts a request off after 60 s. With 60 pieces asking at once (two
@@ -48,7 +48,7 @@ class EventsApiSlots
     }
 
     /**
-     * The slots of this box per Config.ini: null (no cap) when
+     * The slots of this box per .env: null (no cap) when
      * events_api_max_in_flight is missing or 0, or there is no Redis.
      */
     public static function fromConfig(): ?self

@@ -33,18 +33,18 @@ else:
 
 class ImageRetrievalDaemon:
     """Retrieves images from the server as specified"""
-    def __init__(self, servers, browse_method, download_method, conf):
+    def __init__(self, servers, browse_method, download_method, settings):
         """Explain."""
         # MySQL/Postgres info
-        self.dbhost = conf.get('database', 'dbhost')
-        self.dbname = conf.get('database', 'dbname')
-        self.dbuser = conf.get('database', 'dbuser')
-        self.dbpass = conf.get('database', 'dbpass')
+        self.dbhost = settings.dbHost
+        self.dbname = settings.dbName
+        self.dbuser = settings.dbUser
+        self.dbpass = settings.dbPass
         # MySQL/Postgres info v2
-        self.dbhost_v2 = conf.get('database_v2', 'dbhost_v2')
-        self.dbname_v2 = conf.get('database_v2', 'dbname_v2')
-        self.dbuser_v2 = conf.get('database_v2', 'dbuser_v2')
-        self.dbpass_v2 = conf.get('database_v2', 'dbpass_v2')
+        self.dbhost_v2 = settings.dbHostV2
+        self.dbname_v2 = settings.dbNameV2
+        self.dbuser_v2 = settings.dbUserV2
+        self.dbpass_v2 = settings.dbPassV2
 
         self.downloaders = []
 
@@ -68,22 +68,22 @@ class ImageRetrievalDaemon:
             self._cursor_v2 = None
 
         # Email notification
-        self.email_server = conf.get('notifications', 'server')
-        self.email_from = conf.get('notifications', 'from')
-        self.email_to = conf.get('notifications', 'to')
+        self.email_server = settings.emailServer
+        self.email_from = settings.emailFrom
+        self.email_to = settings.emailTo
 
         # Warning flags
         self.sent_diskspace_warning = False
 
         # Maximum number of simultaneous downloads
-        self.max_downloads = conf.getint('network', 'max_downloads')
+        self.max_downloads = settings.maxDownloads
 
         # Directories
-        self.working_dir = os.path.expanduser(conf.get('directories', 'working_dir'))
-        self.image_archive = os.path.expanduser(conf.get('directories', 'image_archive'))
+        self.working_dir = settings.workingDir
+        self.image_archive = settings.jp2Dir
         self.incoming = os.path.join(self.working_dir, 'incoming')
         self.quarantine = os.path.join(self.working_dir, 'quarantine')
-        self.kdu_transcode = os.path.expanduser(conf.get('kakadu', 'kdu_transcode'))
+        self.kdu_transcode = settings.kduTranscode
 
         # Check directory permission
         self._init_directories()
@@ -796,8 +796,8 @@ class ImageRetrievalDaemon:
             if not os.path.exists(d):
                 os.makedirs(d)
             elif not (os.path.isdir(d) and os.access(d, os.W_OK)):
-                print("Unable to write to specified directories specified in "
-                      "settings.cfg.")
+                print("Unable to write to the directories named in .env "
+                      "(HV_HVPULL_WORKING_DIR, HV_JP2_DIR).")
                 sys.exit(1)
 
     def _load_servers(self, names):

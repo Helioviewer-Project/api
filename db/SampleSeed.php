@@ -5,7 +5,7 @@ use Phinx\Seed\AbstractSeed;
 
 /**
  * One sample data source for a fresh install: its jp2 files, kept as a tar under
- * db/sample/, go into jp2_dir (settings/Config.ini), its `data` rows go into the
+ * db/sample/, go into HV_JP2_DIR (.env, read by phinx.php through src/Config.php), its `data` rows go into the
  * database as the old installer indexed them, and the source is enabled.
  * Every Sample* seed in db/seeds extends this class with its tar name and rows.
  * Safe to run again: files are written in place, rows already there are skipped.
@@ -51,12 +51,6 @@ abstract class SampleSeed extends AbstractSeed
 
     private function jp2Dir(): string
     {
-        $config = parse_ini_file(__DIR__ . '/../settings/Config.ini', true);
-        foreach ($config as $section) {
-            if (is_array($section) && isset($section['jp2_dir'])) {
-                return rtrim($section['jp2_dir'], '/');
-            }
-        }
-        throw new RuntimeException('jp2_dir not found in settings/Config.ini');
+        return rtrim(HV_JP2_DIR, '/');
     }
 }

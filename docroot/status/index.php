@@ -250,7 +250,7 @@
             }
         }
 
-        $config = new Config("../../settings/Config.ini");
+        $config = new Config();
 
         // Current time
         $now = time();
@@ -344,7 +344,7 @@
         <th width='50' align='center'>Status <span id='info'>(?)</span></th>
     </tr>
     <?php
-	    $commands = unserialize(TERMINAL_COMMANDS);
+	    $commands = unserialize(HV_TERMINAL_COMMANDS);
 		$output = shell_exec('ps -ef | grep python');
 
 		foreach($commands as $cmd => $name){

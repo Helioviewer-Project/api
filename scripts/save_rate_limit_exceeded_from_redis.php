@@ -1,7 +1,7 @@
 <?php
 
 require_once '../src/Config.php';
-$config = new Config('../settings/Config.ini');
+$config = new Config();
 
 $redis = new Redis();
 $redis->connect(HV_REDIS_HOST,HV_REDIS_PORT);

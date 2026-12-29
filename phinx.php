@@ -2,13 +2,12 @@
 /**
  * Phinx configuration: db/migrations and db/seeds.
  *
- * The database settings are the constants of settings/Private.php; an environment
- * variable with the same name wins when set (the CI and one-off checks against a
- * throwaway database use that).
+ * The database settings come from src/Config.php: the defaults, overridden by
+ * .env at the repository root or by the environment (the CI and one-off checks
+ * against a throwaway database set HV_DB_HOST and the others there).
  */
-require_once __DIR__ . '/settings/Private.php';
-
-$setting = fn(string $name) => getenv($name) !== false ? getenv($name) : constant($name);
+require_once __DIR__ . '/src/Config.php';
+new Config();
 
 return [
     'paths' => [
@@ -20,10 +19,10 @@ return [
         'default_environment' => 'main',
         'main' => [
             'adapter' => 'mysql',
-            'host'    => $setting('HV_DB_HOST'),
-            'name'    => $setting('HV_DB_NAME'),
-            'user'    => $setting('HV_DB_USER'),
-            'pass'    => $setting('HV_DB_PASS'),
+            'host'    => HV_DB_HOST,
+            'name'    => HV_DB_NAME,
+            'user'    => HV_DB_USER,
+            'pass'    => HV_DB_PASS,
             'port'    => 3306,
             'charset' => 'utf8',
         ],

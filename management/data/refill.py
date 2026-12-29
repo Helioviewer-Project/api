@@ -1,5 +1,4 @@
 from argparse import ArgumentParser, ArgumentTypeError
-from configparser import ConfigParser
 from datetime import datetime
 import MySQLdb
 import os
@@ -14,17 +13,17 @@ PROGRAM_DESCRIPTION = """Deletes existing images from the database and from disk
 
 Example: Remove all AIA 94 and AIA 171 images between 2023-01-01 00:00:00 and 2023-01-02 00:00:00
 
-python refill.py -d lmsal -s "2023-01-01 00:00:00" -e "2023-01-02 00:00:00" --sources 8 10 --config "../../install/settings/settings.cfg"
+python refill.py -d lmsal -s "2023-01-01 00:00:00" -e "2023-01-02 00:00:00" --sources 8 10 --config "../../.env"
 This specifies that after removing the images for source IDs 8 and 10 between the given time range, then downloader.py will start with the lmsal option over that same time range.
 """
 
 def format_date(date: datetime) -> str:
     return date.strftime("%Y-%m-%d %H:%M:%S")
 
-def load_config(path: str) -> ConfigParser:
-    parser = ConfigParser()
-    parser.read(path)
-    return parser
+def load_config(path: str):
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "install", "helioviewer"))
+    from settings import load
+    return load(path)
 
 def valid_date(s: str) -> datetime:
     try:
@@ -33,13 +32,13 @@ def valid_date(s: str) -> datetime:
         msg = "not a valid date: {0!r}".format(s)
         raise ArgumentTypeError(msg)
 
-def get_db_instance(config: ConfigParser):
+def get_db_instance(settings):
     # Establish a connection
     connection = MySQLdb.connect(
-        host=config['database']['dbhost'],
-        user=config['database']['dbuser'],
-        passwd=config['database']['dbpass'],
-        db=config['database']['dbname']
+        host=settings.dbHost,
+        user=settings.dbUser,
+        passwd=settings.dbPass,
+        db=settings.dbName
     )
     return connection
 
@@ -51,7 +50,7 @@ def parse_args():
     parser.add_argument("--server", help="Upstream source. See downloader.py's help for options", required=True)
     parser.add_argument("--downloader", help="Path to downloader.py", required=True)
     parser.add_argument("--sources", nargs="+", help="List of source ids for data to be removed", required=True, type=int)
-    parser.add_argument("-c", "--config", help="Path to hv config with db credentials", type=str, required=True)
+    parser.add_argument("-c", "--config", help="A .env file (default: the repository root's)", type=str)
     return parser.parse_args()
 
 def main():
