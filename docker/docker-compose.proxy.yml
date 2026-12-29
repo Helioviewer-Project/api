@@ -1,0 +1,20 @@
+# Optional. Not needed for make install: docker-compose.yml alone publishes the api on
+# API_PORT. This file is for a server that already runs nginx-proxy
+# (https://github.com/nginx-proxy/nginx-proxy) with its acme-companion, as our dev
+# server does: it joins nginx to the external network named nginx-proxy and passes the
+# hostname and certificate email that project reads (VIRTUAL_HOST, LETSENCRYPT_* in .env).
+# To use it, uncomment the COMPOSE_FILE line in .env that names it.
+services:
+  nginx:
+    environment:
+      VIRTUAL_HOST: ${VIRTUAL_HOST}
+      VIRTUAL_PORT: 80
+      LETSENCRYPT_HOST: ${LETSENCRYPT_HOST}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL}
+    networks:
+      - default
+      - nginx-proxy
+
+networks:
+  nginx-proxy:
+    external: true
