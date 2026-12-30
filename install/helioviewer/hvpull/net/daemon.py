@@ -71,6 +71,7 @@ class ImageRetrievalDaemon:
         self.email_server = settings.emailServer
         self.email_from = settings.emailFrom
         self.email_to = settings.emailTo
+        self.web_root_url = settings.webRootUrl
 
         # Warning flags
         self.sent_diskspace_warning = False
@@ -660,8 +661,8 @@ class ImageRetrievalDaemon:
     def send_email_alert(self, message):
         """Sends an email notification to the Helioviewer admin(s) when a
         one of the data sources becomes unreachable."""
-        # If no server was specified, don't do anything
-        if self.email_server == "":
+        # No server or no recipient: no mail
+        if self.email_server == "" or self.email_to == "":
             return
 
         # import email modules
@@ -674,7 +675,7 @@ class ImageRetrievalDaemon:
         msg['From'] = self.email_from
         msg['To'] = self.email_to
         msg['Date'] = formatdate()
-        msg['Subject'] = "HVPull - Remote Server Inaccessible!"
+        msg['Subject'] = "HVPull at %s: %s" % (self.web_root_url, message)
 
         msg.attach(MIMEText(message))
 

@@ -41,8 +41,9 @@ class Config {
             'cache_dir' => $repo . '/cache',
             'jp2_dir'   => $repo . '/jp2',
 
-            // urls; an empty jp2_root_url follows web_root_url
-            'web_root_url'   => 'http://localhost',
+            // urls; an empty web_root_url is http://localhost:API_PORT (8081 without the line,
+            // what compose publishes), an empty jp2_root_url follows web_root_url
+            'web_root_url'   => '',
             'local_test_url' => 'http://nginx',
             'jp2_root_url'   => '',
             'jpip_root_url'  => 'jpip://localhost:8090',
@@ -74,7 +75,8 @@ class Config {
             'db_events'                                  => true,
             'import_events_auth'                         => '',
             'events_api_url'                             => 'https://events.helioviewer.org',
-            'events_api_user_agent'                      => 'Helioviewer-API/2.0',
+            // empty: Helioviewer-API/2.0 (+web_root_url; app_env), which names this installation
+            'events_api_user_agent'                      => '',
             'events_api_timeout'                         => 90.0,
             'events_api_events_per_frame_chunksize'      => 150,
             'events_api_events_per_frame_max_chunk_size' => 150,
@@ -183,8 +185,14 @@ class Config {
             $this->config[$key] = $value === null ? $default : self::cast($value, $default);
         }
 
+        if ($this->config['web_root_url'] === '') {
+            $this->config['web_root_url'] = 'http://localhost:' . ($env->get('API_PORT') ?: '8081');
+        }
         if ($this->config['jp2_root_url'] === '') {
             $this->config['jp2_root_url'] = $this->config['web_root_url'] . '/jp2';
+        }
+        if ($this->config['events_api_user_agent'] === '') {
+            $this->config['events_api_user_agent'] = sprintf('Helioviewer-API/2.0 (+%s; %s)', $this->config['web_root_url'], $this->config['app_env']);
         }
 
         $this->sendCorsHeaders();
