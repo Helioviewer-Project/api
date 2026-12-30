@@ -9,7 +9,7 @@ chdir($dir);
 require_once __DIR__.'/../vendor/autoload.php'; 
 require_once __DIR__."/../src/Config.php";
 
-$config = new Config(__DIR__."/../settings/Config.ini");
+$config = new Config();
 
 // A movie holds the events of all its frames in memory: a 300-frame movie
 // with events needs about 130 MB, over PHP's default limit of 128 MB.

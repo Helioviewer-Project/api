@@ -61,7 +61,7 @@ final class GetEventsForFramesWithSelectionsTest extends TestCase
     {
         // Generate enough timestamps to force 2 chunks at whatever the
         // configured fallback chunksize is. If HV_EVENTS_API_EVENTS_PER_FRAME_CHUNKSIZE
-        // is defined (via Config.ini) the fallback uses it; otherwise 50.
+        // is defined (via .env) the fallback uses it; otherwise 50.
         $fallbackChunk = defined('HV_EVENTS_API_EVENTS_PER_FRAME_CHUNKSIZE')
             ? (int) HV_EVENTS_API_EVENTS_PER_FRAME_CHUNKSIZE
             : 50;

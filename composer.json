@@ -5,7 +5,6 @@
         "test-integration": "vendor/bin/phpunit --bootstrap tests/autoload.php --fail-on-warning --testdox tests/unit_tests --group integration",
         "local-test": "vendor/bin/phpunit --bootstrap tests/autoload.php --stop-on-failure --testdox --fail-on-warning tests/unit_tests",
         "run-test": "vendor/bin/phpunit --bootstrap tests/autoload.php --stop-on-failure --testdox --fail-on-warning tests/unit_tests --filter ",
-        "make-test-config": "management/ci/make_test_config.sh settings/Config.ini settings/Private.php",
         "container-setup": "management/ci/container_setup.sh"
     },
     "autoload": {
@@ -17,7 +16,9 @@
         "matomo/device-detector": "^6.5",
         "opis/json-schema": "^2.3",
         "google/apiclient": "^2.16",
-        "sentry/sentry": "^4.8"
+        "sentry/sentry": "^4.8",
+        "robmorgan/phinx": "^0.16",
+        "vlucas/phpdotenv": "^5.6"
     },
     "require-dev": {
         "phpunit/phpunit": "^9.6.33"

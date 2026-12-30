@@ -1,0 +1,107 @@
+# The api stack. Run from the repository root; .env there names this file in
+# COMPOSE_FILE and holds every setting (the containers read the mounted .env
+# through src/Config.php, so nothing is passed as HV_* here).
+#
+# The checkout is mounted as it is, and php-fpm, the movie workers and the
+# downloaders run as the user of .env (UID/GID: you), so what they write,
+# jp2/, cache/, log/, vendor/, is yours to read on the host.
+# Only MySQL keeps a docker volume.
+name: helioviewer-api
+
+services:
+  nginx:
+    image: nginx:alpine
+    volumes:
+      - ..:/var/www/api.helioviewer.org:ro
+      - ${JP2_DIR:-../jp2}:/var/www/api.helioviewer.org/jp2:ro
+      - ${CACHE_DIR:-../cache}:/var/www/api.helioviewer.org/cache:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${API_PORT:-8081}:80"
+    depends_on:
+      - php-fpm
+    restart: unless-stopped
+
+  # The checkout, and over it the three directories the containers write: the archive, the
+  # cache and the logs. Fixed paths inside; on the host jp2/, cache/ and log/ of the checkout
+  # unless .env says otherwise (JP2_DIR, CACHE_DIR, LOG_DIR, absolute paths). make up creates
+  # them, as you: docker would create a missing one as root.
+  php-fpm:
+    image: helioviewer/php-fpm
+    build:
+      context: ..
+      dockerfile: docker/php-fpm/Dockerfile
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /tmp
+    volumes:
+      - ..:/var/www/api.helioviewer.org
+      - ${JP2_DIR:-../jp2}:/var/www/api.helioviewer.org/jp2
+      - ${CACHE_DIR:-../cache}:/var/www/api.helioviewer.org/cache
+      - ${LOG_DIR:-../log}:/var/www/api.helioviewer.org/log
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # php-fpm's image plus supervisord: same user, mounts and dependencies as php-fpm
+  movies:
+    extends:
+      service: php-fpm
+    image: helioviewer/movies
+    build:
+      context: ..
+      dockerfile: docker/movies/Dockerfile
+      # the movies Dockerfile says FROM php-fpm: the image built for the php-fpm service
+      additional_contexts:
+        php-fpm: service:php-fpm
+    environment:
+      MOVIE_WORKER_COUNT: ${MOVIE_WORKER_COUNT:-4}
+
+  downloaders:
+    image: helioviewer/downloaders
+    build:
+      context: ..
+      dockerfile: docker/downloaders/Dockerfile
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /tmp
+      DOWNLOADERS: ${DOWNLOADERS:-}
+    volumes:
+      - ..:/var/www/api.helioviewer.org
+      - ${JP2_DIR:-../jp2}:/var/www/api.helioviewer.org/jp2
+      - ${CACHE_DIR:-../cache}:/var/www/api.helioviewer.org/cache
+      - ${LOG_DIR:-../log}:/var/www/api.helioviewer.org/log
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  database:
+    image: mysql:8.0
+    # max-connections: every movie job holds two connections while it runs.
+    # sql-mode: production's (MySQL's default without ONLY_FULL_GROUP_BY).
+    command: --max-connections=100 --sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${HV_DB_NAME}
+      MYSQL_USER: ${HV_DB_USER}
+      MYSQL_PASSWORD: ${HV_DB_PASS}
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      # Over TCP: while the image initialises the data directory, a temporary server answers on the socket only.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+volumes:
+  mysql:

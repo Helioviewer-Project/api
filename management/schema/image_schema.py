@@ -1,9 +1,8 @@
 from argparse import ArgumentParser, Namespace
-import configparser
-import os
 import sys
 sys.path.append("../../install/helioviewer")
 from db import get_datasources, get_db_cursor
+from settings import load as loadSettings
 
 SQL_LABELS = "SELECT DISTINCT label FROM datasource_property"
 SQL_NAMES = "SELECT DISTINCT name FROM datasource_property"
@@ -12,35 +11,12 @@ SQL_NICKNAMES = "SELECT name FROM datasources"
 def parse_args() -> Namespace:
     parser = ArgumentParser(description="Generates the image_layer json schema from a template")
     parser.add_argument("template", type=str, help="Template file")
-    parser.add_argument('-c', '--config', metavar='config', type=str, help="Config file with database credentials")
+    parser.add_argument('-c', '--config', metavar='config', type=str, help="A .env file (default: the repository root's)")
     return parser.parse_args()
 
-def get_config(filepath):
-    """Load configuration file"""
-    config = configparser.ConfigParser()
-
-    filedir = os.path.dirname(os.path.realpath(__file__))
-    basedir = os.path.join(filedir, '..', '..', 'install')
-    default_userconfig = os.path.join(basedir, 'settings/settings.cfg')
-
-    if filepath is not None and os.path.isfile(filepath):
-        config.read(filepath)
-    elif os.path.isfile(default_userconfig):
-        config.read(default_userconfig)
-    else:
-        config.read(os.path.join(basedir, 'settings/settings.example.cfg'))
-
-    return config
-
-
-def get_db_with_config(cfg):
-    conf = get_config(cfg)
-    dbhost = conf.get('database', 'dbhost')
-    dbname = conf.get('database', 'dbname')
-    dbuser = conf.get('database', 'dbuser')
-    dbpass = conf.get('database', 'dbpass')
-    db, cursor = get_db_cursor(dbhost, dbname, dbuser, dbpass)
-    return db, cursor
+def get_db_with_config(envFile):
+    settings = loadSettings(envFile)
+    return get_db_cursor(settings.dbHost, settings.dbName, settings.dbUser, settings.dbPass)
 
 class DatabaseLookup:
     def __init__(self, cfg):

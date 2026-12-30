@@ -31,7 +31,7 @@ use Helioviewer\Api\Request\RequestParams;
 use Helioviewer\Api\Request\RequestException;
 use Helioviewer\Api\Sentry\Sentry;
 
-$config = new Config('../settings/Config.ini');
+$config = new Config();
 
 Sentry::init([
     'environment' => HV_APP_ENV ?? 'dev',

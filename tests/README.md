@@ -25,8 +25,7 @@ different parts of helioviewer and may be organized as you see
 fit.
 
 The `autoload.php` file is used to setup the configuration for each
-test. That is, it consumes the overall Config.ini/Private.php
-files. Because of this, there is risk of interacting with the
+test. That is, it consumes the overall .env file. Because of this, there is risk of interacting with the
 production database, so eventually we should set up a dedicated
 testing environment, but for now, just be aware and be careful if
 testing anything with the Database.

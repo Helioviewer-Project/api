@@ -12,7 +12,7 @@ setenv APP_INCLUDE "$SCRIPTPATH/resque_env.php"
 # The queues in the order a worker checks them: the pieces of a movie in
 # progress first, a new movie (api_movie) only when no piece is waiting, so a
 # half-built movie is finished before the next one is started. The names are
-# movie_piece_queue and movie_queue in Config.ini.
+# movie_piece_queue and movie_queue in .env.
 setenv QUEUE "api_movie_piece,api_movie"
 # Workers to run: 64 on the production host (96 cores). COUNT from the
 # environment wins (a dev box runs fewer workers).

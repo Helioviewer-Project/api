@@ -1,6 +1,6 @@
 <?php
 require_once '../../src/Config.php';
-$config = new Config('../../settings/Config.ini');
+$config = new Config();
 
 $dashboards = [
     ['key' => 'coverage', 'label' => 'Data Coverage', 'id' => HV_SUPERSET_COVERAGE_DASHBOARD_ID],

@@ -19,9 +19,6 @@ build/*.js
 cache/*
 log/*
 install/tools/icons
-settings/Config.ini
-settings/Database.php
-settings/Private.php
 tags
 docs/files.html
 docs/index.html
@@ -34,8 +31,6 @@ php_errors.log
 .htaccess
 .gnupg
 cache
-settings/settings.cfg
-settings.cfg
 docs/profiling.tar
 .idea
 .bzrignore

@@ -12,15 +12,13 @@
  * host and the dead ones of this host. It assumes one movies container per
  * Redis, which is how the movie host is run.
  *
- * Environment: QUEUE and REDIS_BACKEND as for resque.php.
+ * Environment: QUEUE as for resque.php. Redis comes from .env (Config.php).
  */
-require_once __DIR__ . '/../lib/Resque.php';
+require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../src/Config.php';
 require_once __DIR__ . '/../lib/Resque/Worker.php';
 
-$backend = getenv('REDIS_BACKEND');
-if (!empty($backend)) {
-    Resque::setBackend($backend);
-}
+new Config();
 
 $self = new Resque_Worker(explode(',', getenv('QUEUE') ?: '*'));
 $host = explode(':', (string) $self, 2)[0];

@@ -38,7 +38,7 @@ Contains scripts to help with managing image data.
 Contains scripts to help with JSON validation
 
 ## config.php
-Import into php scripts to load the configured Config.ini.
+Import into php scripts to load the configuration (.env and the defaults of src/Config.php).
 This is a compatibility layer so that every script doesn't need to search '../../../' to load the main Config.php.
 They just need to include this one.
 

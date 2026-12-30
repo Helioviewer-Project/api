@@ -9,9 +9,9 @@
 	ini_set('include_path', ini_get('include_path').':/usr/local/bin:/usr/bin:/bin');
 	
 	require_once __DIR__."/../src/Config.php";
-	$config = new Config(__DIR__."/../settings/Config.ini");
+	$config = new Config();
 
-	$commands = unserialize(TERMINAL_COMMANDS);
+	$commands = unserialize(HV_TERMINAL_COMMANDS);
 	$sendEmail = false;
 	$log = true;
 	

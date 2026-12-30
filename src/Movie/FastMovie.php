@@ -98,7 +98,7 @@ class FastMovie
     /** The plan, next to the frames: what buildFrames() needs that the row does not hold. */
     const PLAN_FILE = 'plan.json';
 
-    /** A piece has at least this many frames, a movie at most this many pieces, unless Config.ini says otherwise. */
+    /** A piece has at least this many frames, a movie at most this many pieces, unless .env says otherwise. */
     const DEFAULT_PIECE_MIN_FRAMES = 10;
     const DEFAULT_PIECES_MAX = 8;
 
@@ -223,7 +223,7 @@ class FastMovie
         return 'Movie:' . $publicId . (self::$worker === '' ? '' : ' w' . self::$worker);
     }
 
-    /** The queue of the piece jobs, movie_piece_queue in Config.ini. */
+    /** The queue of the piece jobs, movie_piece_queue in .env. */
     public static function pieceQueue(): string
     {
         return defined('HV_MOVIE_PIECE_QUEUE') ? HV_MOVIE_PIECE_QUEUE : 'api_movie_piece';

@@ -3,8 +3,7 @@ sys.path.append("../../install/helioviewer")
 from argparse import ArgumentParser
 from db import get_datasources, get_db_cursor
 from jp2parser import JP2parser
-import configparser
-import os
+from settings import load as loadSettings
 
 # This dictates which fields should be examined for a given observatory's images.
 # It should align with those in `jp2.py`
@@ -17,7 +16,7 @@ OBSERVATORY_KEYWORDS = {
 def parse_args():
     parser = ArgumentParser(description="Determines the required data source name for a given file")
     parser.add_argument('jp2_file', type=str, help="JPEG2000 file to examine")
-    parser.add_argument('-c', '--config', metavar='config', type=str, help="Config file with database credentials")
+    parser.add_argument('-c', '--config', metavar='config', type=str, help="A .env file (default: the repository root's)")
     return parser.parse_args()
 
 def extract_datasource_name(jp2_file, cursor):
@@ -48,31 +47,9 @@ def extract_datasource_name(jp2_file, cursor):
                 print("{} not found in database".format(img[leaf]))
                 in_db = False
 
-def get_config(filepath):
-    """Load configuration file"""
-    config = configparser.ConfigParser()
-
-    filedir = os.path.dirname(os.path.realpath(__file__))
-    basedir = os.path.join(filedir, '..', '..', 'install')
-    default_userconfig = os.path.join(basedir, 'settings/settings.cfg')
-
-    if filepath is not None and os.path.isfile(filepath):
-        config.read_file(open(filepath))
-    elif os.path.isfile(default_userconfig):
-        config.read_file(open(default_userconfig))
-    else:
-        config.read_file(open(os.path.join(basedir, 'settings/settings.example.cfg')))
-
-    return config
-
-def get_db_with_config(cfg):
-    conf = get_config(cfg)
-    dbhost = conf.get('database', 'dbhost')
-    dbname = conf.get('database', 'dbname')
-    dbuser = conf.get('database', 'dbuser')
-    dbpass = conf.get('database', 'dbpass')
-    db, cursor = get_db_cursor(dbhost, dbname, dbuser, dbpass)
-    return db, cursor
+def get_db_with_config(envFile):
+    settings = loadSettings(envFile)
+    return get_db_cursor(settings.dbHost, settings.dbName, settings.dbUser, settings.dbPass)
 
 def main():
     args = parse_args()

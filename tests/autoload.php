@@ -20,7 +20,7 @@ ini_set('error_log', sys_get_temp_dir() . '/helioviewer-test.log');
 // Load Helioviewer Configuration. This defines all the HV_* variables
 // seen throughout the project
 require_once __DIR__ . '/../src/Config.php';
-$config = new Config(__DIR__ . '/../settings/Config.ini');
+$config = new Config();
 
 // Disable Sentry during testing
 Helioviewer\Api\Sentry\Sentry::init(['enabled' => false]);

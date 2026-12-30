@@ -1,7 +1,7 @@
 <?php
 echo "Loading config\n";
 require_once '../src/Config.php';
-$config = new Config('../settings/Config.ini');
+$config = new Config();
 
 echo "Loading Redis\n";
 $redis = new Redis();
